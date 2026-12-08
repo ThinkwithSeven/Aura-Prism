@@ -1,0 +1,36 @@
+[13:24:56] [Bridge] ❌ 严重错误: WS端口=38765 绑定失败 (端口被占用或无权限): [Errno 10048] error while attempting to bind on address ('127.0.0.1', 38765): [winerror 10048] 通常每个套接字地址(协议/网络地址/端口)只允许使用一次。
+[13:25:20] [Bridge] ❌ 严重错误: WS端口=38765 绑定失败 (端口被占用或无权限): [Errno 10048] error while attempting to bind on address ('127.0.0.1', 38765): [winerror 10048] 通常每个套接字地址(协议/网络地址/端口)只允许使用一次。
+[13:25:27] [Bridge] ❌ 严重错误: WS端口=38765 绑定失败 (端口被占用或无权限): [Errno 10048] error while attempting to bind on address ('127.0.0.1', 38765): [winerror 10048] 通常每个套接字地址(协议/网络地址/端口)只允许使用一次。
+[13:25:56] [Bridge] Bridge 服务启动成功: WS端口=38765
+[11:34:48] [Bridge] Bridge 服务启动成功: WS端口=38765
+[16:27:11] [Bridge] Bridge 服务启动成功: WS端口=38765
+[16:27:29] [Bridge] Bridge 服务启动成功: WS端口=38765
+[16:31:10] [Bridge] Bridge 服务启动成功: WS端口=38765
+[16:56:02] [Bridge] Bridge 服务启动成功: WS端口=38765
+[18:27:38] [Bridge] Bridge 服务启动成功: WS端口=38765
+[22:44:45] [Bridge] Bridge 服务启动成功: WS端口=38765
+[22:44:46] [Bridge] 已恢复记忆的音频输出设备: {0.0.0.00000000}.{25aaa472-3e87-4990-bfbc-f1c478172fa5}
+[22:44:50] [Bridge] 已成功恢复记忆的锁定媒体至 SMTC Worker: cloudmusic.exe
+[22:45:00] [Bridge] 记录有效收听足迹: 蝴蝶泉边 - 黄雅莉
+[22:48:29] [Bridge] Bridge 服务启动成功: WS端口=38765
+[22:48:30] [Bridge] 已恢复记忆的音频输出设备: {0.0.0.00000000}.{25aaa472-3e87-4990-bfbc-f1c478172fa5}
+[22:48:34] [Bridge] 已成功恢复记忆的锁定媒体至 SMTC Worker: cloudmusic.exe
+[22:48:44] [Bridge] 记录有效收听足迹: Empty Love (feat. Kid Princess) - Lulleaux / Kid Princess
+[22:52:13] [Bridge] Bridge 服务启动成功: WS端口=38765
+[22:52:14] [Bridge] 已恢复记忆的音频输出设备: {0.0.0.00000000}.{25aaa472-3e87-4990-bfbc-f1c478172fa5}
+[22:52:17] [Bridge] 已成功恢复记忆的锁定媒体至 SMTC Worker: cloudmusic.exe
+[22:52:27] [Bridge] 记录有效收听足迹: Headspace - Veela / Context
+[22:54:45] [Bridge] 记录有效收听足迹: Deadlocked - F-777
+[22:54:59] [Bridge] 记录有效收听足迹: Diamonds - Max Oazo / Bonzana
+[22:58:05] [Bridge] 记录有效收听足迹: What's With The Roses - NOTD / Kiiara
+[23:00:55] [Bridge] 记录有效收听足迹: 平行线 - Vicetone / WILLIM缪维霖 / 黄霄雲
+[23:03:41] [Bridge] 记录有效收听足迹: Alone - Maduk / Marianna Ray
+[23:13:36] [Bridge] Bridge 服务启动成功: WS端口=38765
+[23:13:36] [Bridge] 已恢复记忆的音频输出设备: {0.0.0.00000000}.{25aaa472-3e87-4990-bfbc-f1c478172fa5}
+[23:13:40] [Bridge] 已成功恢复记忆的锁定媒体至 SMTC Worker: cloudmusic.exe
+[2026-12-03 12:29:36] [Settings Crash] Traceback (most recent call last):
+  File "<string>", line 15, in <module>
+    res = getattr(api, fn_name)()
+          ~~~~~~~^^^^^^^^^^^^^^
+AttributeError: 'SettingsHostAPI' object has no attribute 'get_presets_list'
+

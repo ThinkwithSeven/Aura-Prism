@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thefen Desktop Lyric Host</title>
+  <style>
+    :root {
+      --dt-font-family: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --dt-scale: 1;
+      --dt-font-size: 30px;
+      --dt-sec-size: 20px;
+      --dt-font-weight: 700;
+      --dt-sec-font-weight: 500;
+      --dt-line1-letter-spacing: 0.5px;
+      --dt-line2-letter-spacing: 0px;
+      --dt-color-rgb: 255, 255, 255;
+      --dt-theme-rgb: 96, 205, 255;
+      --dt-bg-alpha: 0.50;
+      --dt-line-gap: 10px;
+      --dt-ctrl-scale: 0.90;
+      --dt-ctrl-glow-scale: 0.50;
+      --dt-ctrl-gap: 14px;
+      --dt-ctrl-radius: 9999px;
+      --dt-top-margin: 8px;
+      --dt-ctrl-lyric-gap: 10px;
+      --dt-bottom-margin: 10px;
+      --dt-glow-r1: 16px;
+      --dt-glow-r2: 32px;
+      --dt-switch-dur: 0.46s;
+      --dt-anim-amp: 1;
+      --dt-spring: cubic-bezier(0.22, 1.22, 0.36, 1);
+      --dt-hover-lyric-op: 1;
+      --dt-show-btn-repeat: true;
+      --dt-show-btn-lock: true;
+    }
+
+    /* 第一行主歌词应用第一行字距 */
+    #dt-line-1, .dt-line-1,
+    #dt-line-1 .dt-word, #dt-line-1 .dt-word-base, #dt-line-1 .dt-word-fill, #dt-line-1 .dt-word-glow {
+      letter-spacing: var(--dt-line1-letter-spacing, 0.5px) !important;
+    }
+
+    /* 第二行副歌词/翻译应用第二行字距与独立字重 */
+    #dt-line-2, .dt-line-2, .dt-sec-line,
+    #dt-line-2 .dt-word, #dt-line-2 .dt-word-base, #dt-line-2 .dt-word-fill, #dt-line-2 .dt-word-glow {
+      letter-spacing: var(--dt-line2-letter-spacing, 0px) !important;
+      font-weight: var(--dt-sec-font-weight, 500) !important;
+    }
+
+    ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-font-smoothing: antialiased; }
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden !important;
+      background: transparent !important; background-color: transparent !important;
+      border: none !important; outline: none !important;
+      font-family: var(--dt-font-family) !important;
+    }
+
+    #desktop-container {
+      position: relative; z-index: 10; width: 100%; height: auto;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      padding-top: var(--dt-top-margin);
+      padding-bottom: var(--dt-bottom-margin);
+      padding-left: 20px; padding-right: 20px;
+      border-radius: 16px;
+      background: transparent !important;
+      cursor: grab;
+      transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    #desktop-container:active { cursor: grabbing; }
+
+    /* 鼠标移入时显示背景：半透明底板与细腻圆角外边框 */
+    body.mouse-inside:not(.dt-locked) #desktop-container.has-bg {
+      background: rgba(22, 22, 30, var(--dt-bg-alpha, 0.50)) !important;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: none !important;
+    }
+
+    body.mouse-inside #desktop-container.hover-fade #dt-lines-stage {
+      opacity: var(--dt-hover-lyric-op);
+    }
+
+    body.dt-locked #desktop-container {
+      cursor: default;
+      background: transparent !important;
+    }
+
+    body.dt-locked #dt-controls-bar {
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    body.dt-locked #dt-close-btn,
+    body.dt-locked .dt-resize-handle {
+      display: none !important;
+    }
+
+    /* 播放控制栏：默认隐藏，仅在鼠标悬停时平滑显示 */
+    #dt-controls-bar {
+      display: flex; align-items: center; justify-content: center;
+      gap: var(--dt-ctrl-gap);
+      margin-bottom: var(--dt-ctrl-lyric-gap);
+      pointer-events: none; z-index: 65; flex-shrink: 0;
+      opacity: 0; transform: translateY(-4px);
+      visibility: hidden;
+      transition: opacity 0.22s ease, transform 0.22s var(--dt-spring), visibility 0.22s ease;
+    }
+    #dt-close-btn {
+      position: absolute; top: var(--dt-top-margin); right: 14px;
+      width: calc(30px * var(--dt-ctrl-scale)); height: calc(30px * var(--dt-ctrl-scale));
+      border-radius: var(--dt-ctrl-radius); border: none;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255, 255, 255, 0.85); background: rgba(28, 28, 36, 0.72);
+      opacity: 0; transform: translateY(-4px);
+      cursor: pointer; pointer-events: none; z-index: 70;
+      visibility: hidden;
+      transition: opacity 0.22s ease, transform 0.22s var(--dt-spring), background 0.16s ease, box-shadow 0.16s ease, visibility 0.22s ease;
+    }
+
+    body.mouse-inside:not(.dt-locked) #dt-controls-bar {
+      opacity: 1 !important; transform: translateY(0) !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+    }
+    body.mouse-inside:not(.dt-locked) #dt-close-btn {
+      opacity: 1 !important; transform: translateY(0) !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+      display: flex !important;
+    }
+
+    .dt-ctrl-btn {
+      width: calc(34px * var(--dt-ctrl-scale)); height: calc(34px * var(--dt-ctrl-scale));
+      aspect-ratio: 1 / 1; flex-shrink: 0;
+      border-radius: var(--dt-ctrl-radius); border: none;
+      background: rgba(28, 28, 36, 0.72); color: rgba(255, 255, 255, 0.92);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: transform 0.22s var(--dt-spring), background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+    }
+    .dt-ctrl-btn > svg { width: 46%; height: 46%; }
+    .dt-ctrl-btn:hover,
+    .dt-ctrl-btn.native-hover {
+      color: #ffffff; background: rgba(255, 255, 255, 0.28);
+      transform: scale(1.10);
+      box-shadow: 0 0 calc(10px * var(--dt-ctrl-glow-scale)) rgba(255, 255, 255, calc(0.65 * var(--dt-ctrl-glow-scale))),
+                  0 0 calc(18px * var(--dt-ctrl-glow-scale)) rgba(255, 255, 255, calc(0.35 * var(--dt-ctrl-glow-scale))),
+                  inset 0 0 calc(6px * var(--dt-ctrl-glow-scale)) rgba(255, 255, 255, calc(0.20 * var(--dt-ctrl-glow-scale)));
+    }
+    .dt-ctrl-btn:active { transform: scale(0.88); }
+
+    .dt-play-btn {
+      width: calc(38px * var(--dt-ctrl-scale)); height: calc(38px * var(--dt-ctrl-scale));
+      background: rgba(42, 42, 54, 0.80);
+    }
+    .dt-play-btn:hover,
+    .dt-play-btn.native-hover {
+      background: rgba(255, 255, 255, 0.32);
+      box-shadow: 0 0 calc(12px * var(--dt-ctrl-glow-scale)) rgba(255, 255, 255, calc(0.70 * var(--dt-ctrl-glow-scale))),
+                  0 0 calc(22px * var(--dt-ctrl-glow-scale)) rgba(255, 255, 255, calc(0.38 * var(--dt-ctrl-glow-scale))),
+                  inset 0 0 calc(8px * var(--dt-ctrl-glow-scale)) rgba(255, 255, 255, calc(0.22 * var(--dt-ctrl-glow-scale)));
+    }
+
+    #dt-top-center-lock {
+      position: absolute;
+      top: calc(var(--dt-top-margin) + (38px * var(--dt-ctrl-scale) - 34px * var(--dt-ctrl-scale)) / 2);
+      left: 50%;
+      transform: translateX(-50%) scale(0.96);
+      width: calc(34px * var(--dt-ctrl-scale)); height: calc(34px * var(--dt-ctrl-scale));
+      border-radius: var(--dt-ctrl-radius); border: none;
+      background: rgba(28, 28, 36, 0.78); color: rgba(255, 255, 255, 0.92);
+      display: none; align-items: center; justify-content: center;
+      cursor: pointer; pointer-events: auto; z-index: 80;
+      opacity: 0; transition: opacity 0.2s ease, transform 0.22s var(--dt-spring), background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+    }
+    #dt-top-center-lock > svg { width: 46%; height: 46%; }
+    body.dt-locked.show-unlock-pill #dt-top-center-lock {
+      display: flex !important;
+      opacity: 0 !important;
+      visibility: hidden;
+      pointer-events: auto !important;
+      transform: translateX(-50%) scale(0.92);
+      transition: opacity 0.22s ease, transform 0.22s var(--dt-spring), visibility 0.22s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+    body.dt-locked.show-unlock-pill #dt-top-center-lock.pill-visible,
+    body.dt-locked.show-unlock-pill #dt-top-center-lock.native-hover,
+    body.dt-locked.show-unlock-pill #dt-top-center-lock:hover {
+      opacity: 1 !important;
+      visibility: visible !important;
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.32) !important;
+      transform: translateX(-50%) scale(1.14) !important;
+      box-shadow: 0 0 calc(11px * var(--dt-ctrl-glow-scale)) rgba(255, 255, 255, calc(0.68 * var(--dt-ctrl-glow-scale))),
+                  0 0 calc(20px * var(--dt-ctrl-glow-scale)) rgba(255, 255, 255, calc(0.35 * var(--dt-ctrl-glow-scale))) !important;
+    }
+
+    #dt-close-btn:hover,
+    #dt-close-btn.native-hover {
+      color: #fff;
+      background: #e11d48;
+      transform: scale(1.10);
+      box-shadow: 0 0 calc(11px * var(--dt-ctrl-glow-scale)) rgba(225, 29, 72, calc(0.70 * var(--dt-ctrl-glow-scale))),
+                  0 0 calc(20px * var(--dt-ctrl-glow-scale)) rgba(225, 29, 72, calc(0.35 * var(--dt-ctrl-glow-scale)));
+    }
+
+    .dt-icon-stage { position: relative; width: 48%; height: 48%; display: flex; align-items: center; justify-content: center; }
+    .dt-icon-stage svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      transition: transform 0.3s var(--dt-spring), opacity 0.22s ease, filter 0.22s ease;
+    }
+    .dt-icon-stage svg.icon-hidden { opacity: 0; transform: scale(0.4) rotate(-25deg); filter: blur(3px); pointer-events: none; }
+    .dt-icon-stage svg.icon-visible { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0px); }
+
+    @keyframes nudgePrev { 0% { transform: translateX(0) scale(1); } 35% { transform: translateX(-6px) scale(0.85); } 70% { transform: translateX(2px) scale(1.08); } 100% { transform: translateX(0) scale(1); } }
+    @keyframes nudgeNext { 0% { transform: translateX(0) scale(1); } 35% { transform: translateX(6px) scale(0.85); } 70% { transform: translateX(-2px) scale(1.08); } 100% { transform: translateX(0) scale(1); } }
+    @keyframes pulsePlayBtn { 0% { transform: scale(1); } 40% { transform: scale(0.82); } 80% { transform: scale(1.10); } 100% { transform: scale(1); } }
+    @keyframes flipShuffle { 0% { transform: rotateY(0deg) scale(1); } 50% { transform: rotateY(180deg) scale(1.22); } 100% { transform: rotateY(360deg) scale(1); } }
+    @keyframes spinRepeat { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.18); } 100% { transform: rotate(360deg) scale(1); } }
+    .anim-prev svg { animation: nudgePrev 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-next svg { animation: nudgeNext 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-play-pop { animation: pulsePlayBtn 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-shuffle svg { animation: flipShuffle 0.52s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-repeat svg { animation: spinRepeat 0.48s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    #dt-lines-stage {
+      width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      overflow: visible; transition: opacity 0.22s ease;
+    }
+
+    .dt-line-viewport {
+      width: calc(100% + 96px);
+      margin-left: -48px; margin-right: -48px;
+      padding: 24px 48px; margin-top: -22px; margin-bottom: -22px;
+      overflow: visible;
+      display: flex; justify-content: center; align-items: baseline;
+      position: relative;
+    }
+    .dt-line-viewport.is-overflowing {
+      justify-content: flex-start !important;
+      overflow-x: clip !important;
+      overflow-y: visible !important;
+    }
+
+    #dt-line-1 {
+      position: relative; width: max-content; flex-shrink: 0;
+      font-size: calc(var(--dt-font-size) * var(--dt-scale));
+      font-weight: var(--dt-font-weight); line-height: 1.38;
+      color: rgba(var(--dt-color-rgb), 0.96);
+      white-space: nowrap; display: inline-flex; align-items: baseline;
+      overflow: visible !important;
+      will-change: transform;
+      transition: color 0.1s ease, text-shadow 0.1s ease;
+    }
+    #dt-line-2 {
+      position: relative; width: max-content; flex-shrink: 0;
+      font-size: calc(var(--dt-sec-size) * var(--dt-scale));
+      color: rgba(var(--dt-color-rgb), 0.72) !important;
+      line-height: 1.36; margin-top: calc(var(--dt-line-gap) * var(--dt-scale));
+      white-space: nowrap;
+      overflow: visible !important;
+      will-change: transform;
+      transition: color 0.1s ease, text-shadow 0.1s ease;
+    }
+
+    .dt-word {
+      position: relative; display: inline-block; white-space: pre;
+      overflow: visible !important;
+      --p1: 0%; --p2: 0%;
+    }
+    .dt-word-glow {
+      position: absolute; inset: -48px; padding: 48px; pointer-events: none; white-space: pre; color: transparent;
+      overflow: visible !important;
+      text-shadow: 0 0 var(--dt-glow-r1) rgba(var(--dt-color-rgb), var(--glow-alpha, 0)),
+                   0 0 var(--dt-glow-r2) rgba(var(--dt-color-rgb), calc(var(--glow-alpha, 0) * 0.62));
+      will-change: text-shadow;
+    }
+    .dt-word-base {
+      position: relative; display: inline-block; white-space: pre;
+      color: rgba(var(--dt-color-rgb), 0.50);
+      transition: color 0.1s ease;
+    }
+    .dt-word-fill {
+      position: absolute; inset: 0; pointer-events: none; white-space: pre;
+      color: rgba(var(--dt-color-rgb), 1);
+      mask-image: linear-gradient(90deg, #000 var(--p1), transparent var(--p2));
+      -webkit-mask-image: linear-gradient(90deg, #000 var(--p1), transparent var(--p2));
+      transition: color 0.1s ease;
+    }
+
+    body.smart-inverted:not(.mouse-inside) #dt-line-1,
+    body.smart-inverted.dt-locked #dt-line-1 {
+      color: rgba(18, 18, 24, 0.96) !important;
+    }
+    body.smart-inverted:not(.mouse-inside) #dt-line-2,
+    body.smart-inverted.dt-locked #dt-line-2,
+    body.smart-inverted:not(.mouse-inside) .dt-sec-line,
+    body.smart-inverted.dt-locked .dt-sec-line {
+      color: rgba(24, 24, 32, 0.85) !important;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.28) !important;
+    }
+    body.smart-inverted:not(.mouse-inside) .dt-word-base,
+    body.smart-inverted.dt-locked .dt-word-base {
+      color: rgba(24, 24, 32, 0.46) !important;
+    }
+    body.smart-inverted:not(.mouse-inside) .dt-word-fill,
+    body.smart-inverted.dt-locked .dt-word-fill {
+      color: rgba(12, 12, 16, 1) !important;
+    }
+    body.smart-inverted:not(.mouse-inside) .dt-word-glow,
+    body.smart-inverted.dt-locked .dt-word-glow {
+      text-shadow: 0 2px calc(var(--dt-glow-r1) * 0.8) rgba(0, 0, 0, calc(var(--glow-alpha, 0) * 0.58)),
+                   0 4px calc(var(--dt-glow-r2) * 0.8) rgba(0, 0, 0, calc(var(--glow-alpha, 0) * 0.36)) !important;
+    }
+
+    @keyframes dtSwitchUD {
+      0% { opacity: 0; filter: blur(calc(5px * var(--dt-anim-amp))); transform: translate3d(0, calc(14px * var(--dt-anim-amp)), 0); }
+      100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0); }
+    }
+    @keyframes dtSwitchLR {
+      0% { opacity: 0; filter: blur(calc(5px * var(--dt-anim-amp))); transform: translate3d(calc(24px * var(--dt-anim-amp)), 0, 0); }
+      100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0); }
+    }
+    @keyframes dtSwitchZoom {
+      0% { opacity: 0; filter: blur(calc(7px * var(--dt-anim-amp))); transform: scale(calc(1 - 0.14 * var(--dt-anim-amp))); }
+      100% { opacity: 1; filter: blur(0px); transform: scale(1); }
+    }
+    .anim-dt-ud { animation: dtSwitchUD var(--dt-switch-dur) var(--dt-spring); }
+    .anim-dt-lr { animation: dtSwitchLR var(--dt-switch-dur) var(--dt-spring); }
+    .anim-dt-zoom { animation: dtSwitchZoom var(--dt-switch-dur) var(--dt-spring); }
+
+    .dt-resize-handle {
+      position: fixed; top: 22%; bottom: 22%; width: 16px; z-index: 90;
+      pointer-events: none; cursor: ew-resize;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+    .dt-resize-handle::after {
+      content: ""; width: 4px; height: 38px; border-radius: 99px;
+      background: rgba(var(--dt-theme-rgb, 96, 205, 255), 0.5);
+      box-shadow: 0 0 0px transparent;
+      transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    body.mouse-inside:not(.dt-locked) .dt-resize-handle {
+      opacity: 0.85;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    body.mouse-inside:not(.dt-locked) .dt-resize-handle:hover,
+    body.mouse-inside:not(.dt-locked) .dt-resize-handle.native-hover {
+      opacity: 1;
+    }
+    body.dt-locked .dt-resize-handle {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    body.mouse-inside:not(.dt-locked) .dt-resize-handle:hover::after,
+    body.mouse-inside:not(.dt-locked) .dt-resize-handle.native-hover::after {
+      background: rgb(var(--dt-theme-rgb, var(--dt-color-rgb, 96, 205, 255)));
+      transform: scaleY(1.22) scaleX(1.15);
+      box-shadow: 0 0 12px rgba(var(--dt-theme-rgb, var(--dt-color-rgb, 96, 205, 255)), 0.85),
+                  0 0 24px rgba(var(--dt-theme-rgb, var(--dt-color-rgb, 96, 205, 255)), 0.5);
+    }
+    .dt-resize-l { left: 2px; }
+    .dt-resize-r { right: 2px; }
+    .hidden { display: none !important; }
+  
+    /* ================= 开发者调试：全维度界面界限展示 ================= */
+    body.debug-wireframe #dt-container { outline: 2px dashed #60cdff !important; outline-offset: -2px; }
+    body.debug-wireframe #dt-stage { outline: 1.5px dashed rgba(96, 205, 255, 0.7) !important; }
+    body.debug-wireframe .dt-line { outline: 1.5px dashed rgba(244, 114, 182, 0.8) !important; }
+    body.debug-wireframe .dt-line-orig { outline: 1px dotted rgba(244, 114, 182, 0.6) !important; }
+    body.debug-wireframe .dt-line-trans { outline: 1px dashed rgba(217, 70, 239, 0.7) !important; }
+    body.debug-wireframe #dt-ctrls { outline: 1.5px dashed #34d399 !important; }
+    body.debug-wireframe .dt-btn { outline: 1px dashed rgba(52, 211, 153, 0.7) !important; }
+    body.debug-wireframe .dt-drag-handle { outline: 1.5px dashed #fbbf24 !important; }
+
+  </style>
+</head>
+<body class="show-unlock-pill">
+  <div id="dt-resize-l" class="dt-resize-handle dt-resize-l" data-side="l" title="左右拖动调整桌面歌词宽度"></div>
+  <div id="dt-resize-r" class="dt-resize-handle dt-resize-r" data-side="r" title="左右拖动调整桌面歌词宽度"></div>
+
+  <div id="desktop-container" class="has-bg">
+    <button id="dt-top-center-lock" type="button" title="点击解锁桌面歌词">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+      </svg>
+    </button>
+
+    <button id="dt-close-btn" type="button" title="关闭桌面歌词">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24">
+        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+
+    <div id="dt-controls-bar">
+      <button id="dt-btn-lock" type="button" class="dt-ctrl-btn" title="锁定桌面歌词">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+        </svg>
+      </button>
+
+      <button id="dt-btn-prev" type="button" class="dt-ctrl-btn" title="上一首">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2.2v12H6zm3.8 6l8.7 6V6z"/></svg>
+      </button>
+
+      <button id="dt-btn-toggle" type="button" class="dt-ctrl-btn dt-play-btn" title="播放 / 暂停">
+        <div class="dt-icon-stage">
+          <svg id="dt-icon-play" class="icon-visible" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.55.83l11-6.86a1 1 0 0 0 0-1.66l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>
+          <svg id="dt-icon-pause" class="icon-hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.4"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4"/></svg>
+        </div>
+      </button>
+
+      <button id="dt-btn-next" type="button" class="dt-ctrl-btn" title="下一首">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 18l8.7-6-8.7-6v12zM15.8 6v12H18V6h-2.2z"/></svg>
+      </button>
+
+      <button id="dt-btn-repeat" type="button" class="dt-ctrl-btn" title="切换播放顺序">
+        <svg id="dt-icon-repeat-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="17 2 21 6 17 10"></polyline><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><polyline points="7 22 3 18 7 14"></polyline><path d="M21 13v2a3 3 0 0 1-3 3H3"></path>
+        </svg>
+        <svg id="dt-icon-repeat-one" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="17 2 21 6 17 10"></polyline><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><polyline points="7 22 3 18 7 14"></polyline><path d="M21 13v2a3 3 0 0 1-3 3H3"></path><path d="M11 10h1.5v4.5" stroke-width="2.3"></path>
+        </svg>
+        <svg id="dt-icon-repeat-shuffle" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line>
+        </svg>
+        <svg id="dt-icon-repeat-seq" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="8" x2="17" y2="8"></line><polyline points="14 5 18 8 14 11"></polyline>
+          <line x1="4" y1="16" x2="20" y2="16"></line><polyline points="17 13 21 16 17 19"></polyline>
+        </svg>
+      </button>
+    </div>
+
+    <div id="dt-lines-stage" class="fancy-cutoff">
+      <div id="vp-dt-1" class="dt-line-viewport"><div id="dt-line-1">Aura Prism</div></div>
+      <div id="vp-dt-2" class="dt-line-viewport"><div id="dt-line-2">等待音乐播放...</div></div>
+    </div>
+  </div>
+
+  <script>
+    const container = document.getElementById("desktop-container");
+    const stageEl = document.getElementById("dt-lines-stage");
+    const vp1El = document.getElementById("vp-dt-1");
+    const vp2El = document.getElementById("vp-dt-2");
+    const line1El = document.getElementById("dt-line-1");
+    const line2El = document.getElementById("dt-line-2");
+    const unlockBtn = document.getElementById("dt-top-center-lock");
+    const ctrlBar = document.getElementById("dt-controls-bar");
+
+    window.setMouseInside = (inside) => {
+      document.body.classList.toggle("mouse-inside", Boolean(inside));
+      if (inside && !dtSettings.dtLocked) reportHitZonesToBackend();
+    };
+
+    window.setSmartInvertState = (inverted) => {
+      document.body.classList.toggle("smart-inverted", Boolean(inverted && dtSettings.dtSmartInvert));
+    };
+
+    window.setUnlockBtnHover = (hovering) => {
+      unlockBtn?.classList.toggle("pill-visible", Boolean(hovering));
+    };
+
+    window.setNativeHoverTarget = (targetId) => {
+      document.querySelectorAll(".native-hover").forEach(el => el.classList.remove("native-hover"));
+      if (!targetId) return;
+      if (targetId === "resize-l") {
+        document.getElementById("dt-resize-l")?.classList.add("native-hover");
+      } else if (targetId === "resize-r") {
+        document.getElementById("dt-resize-r")?.classList.add("native-hover");
+      } else {
+        document.getElementById(targetId)?.classList.add("native-hover");
+      }
+    };
+
+    window.triggerNativeButtonClick = (btnId) => {
+      const btn = document.getElementById(btnId);
+      if (btn) btn.click();
+    };
+
+    let dtSettings = {
+      dtLocked: false,
+      dtShowLockWhenLocked: true,
+      dtCenterLockX: false,
+      dtSmartInvert: true,
+      dtShowBg: true,
+      dtBgOpacity: 50,
+      dtHoverFadeEnabled: false,
+      dtHoverLyricTrans: 50,
+      dtScalePct: 100,
+      dtLineMode: "double",
+      dtSecondLineContent: "trans",
+      dtFontSize: 30,
+      dtSecFontSize: 20,
+      dtFontWeight: 700,
+      dtSecFontWeight: 500,
+      dtLetterSpacing: 0.5,
+      dtSecLetterSpacing: 0,
+      dtLineGap: 10,
+      dtColorMode: "white",
+      dtCustomColor: "#60cdff",
+      dtSwitchEffect: "ud",
+      dtAnimSpeed: 100,
+      dtAnimAmplitude: 100,
+      dtGlowSize: 100,
+      dtFancyCutoff: true,
+      dtShowControls: true,
+      dtControlsCount: "all",
+      dtCtrlBgShape: "circle",
+      dtCtrlScalePct: 90,
+      dtCtrlGlowPct: 50,
+      dtCtrlGap: 14,
+      dtTopMargin: 8,
+      dtCtrlLyricGap: 10,
+      dtBottomMargin: 10,
+      playOrderMode: "repeat-all",
+      dtShowBtnRepeat: true,
+      dtShowBtnLock: true,
+      dtShowBtnPrev: true,
+      dtShowBtnToggle: true,
+      dtShowBtnNext: true,
+      dtShowTranslation: true,
+      filterPseudoInstrumentalLyrics: true
+    };
+
+    let state = {
+      title: "Aura Prism",
+      artist: "等待音乐播放...",
+      isPlaying: false,
+      positionMs: 0,
+      basePerfNow: performance.now(),
+      lines: [],
+      activeLineIdx: -1,
+      lyricOffsetMs: 0,
+      themeRgb: "96, 205, 255"
+    };
+
+    let wordSpans = [];
+    let currentShiftX1 = 0, targetShiftX1 = 0;
+    let currentShiftX2 = 0, targetShiftX2 = 0;
+    let lastLoopPerf = performance.now();
+    let ws = null;
+
+    function getHostApi() {
+      try { return window.pywebview && window.pywebview.api ? window.pywebview.api : null; } catch (e) { return null; }
+    }
+
+    function reportHitZonesToBackend() {
+      requestAnimationFrame(() => {
+        const api = getHostApi();
+        if (!api || !api.sync_hit_zones) return;
+        const buttons = {};
+        ["dt-btn-lock", "dt-btn-prev", "dt-btn-toggle", "dt-btn-next", "dt-btn-repeat", "dt-close-btn", "dt-top-center-lock"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains("hidden")) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) {
+              buttons[id] = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+            }
+          }
+        });
+
+        const s = (dtSettings.dtCtrlScalePct || 90) / 100;
+        const gap = Number(dtSettings.dtCtrlGap ?? 14);
+        const btnCount = dtSettings.dtControlsCount === "basic" ? 4 : 5;
+        const barW = (btnCount - 1) * (34 * s) + (38 * s) + (btnCount - 1) * gap;
+        const closeW = 30 * s;
+        const minCssWidth = dtSettings.dtShowControls ? Math.max(320, Math.ceil(barW + 2 * closeW + 60)) : 320;
+
+        api.sync_hit_zones(JSON.stringify({
+          ww: window.innerWidth || 760,
+          buttons,
+          minCssWidth,
+          isLocked: Boolean(dtSettings.dtLocked),
+          showUnlockPill: Boolean(dtSettings.dtShowLockWhenLocked),
+          centerLockX: Boolean(dtSettings.dtCenterLockX),
+          smartInvert: Boolean(dtSettings.dtSmartInvert),
+          showControls: Boolean(dtSettings.dtShowControls),
+          controlsCount: dtSettings.dtControlsCount || "all",
+          ctrlScale: s,
+          ctrlGap: gap,
+          topMargin: Number(dtSettings.dtTopMargin ?? 8)
+        }));
+      });
+    }
+
+    function triggerButtonAnim(btnEl, animClass) {
+      if (!btnEl) return;
+      btnEl.classList.remove("anim-prev", "anim-next", "anim-play-pop", "anim-shuffle", "anim-repeat");
+      if (btnEl.__animTimer) { clearTimeout(btnEl.__animTimer); btnEl.__animTimer = null; }
+      void btnEl.offsetWidth;
+      btnEl.classList.add(animClass);
+      const cleanup = () => {
+        btnEl.classList.remove(animClass);
+        if (btnEl.__animTimer) { clearTimeout(btnEl.__animTimer); btnEl.__animTimer = null; }
+      };
+      btnEl.addEventListener("animationend", cleanup, { once: true });
+      btnEl.__animTimer = setTimeout(cleanup, 650);
+    }
+
+    function getProgramAccentRgb() {
+      const s = dtSettings || {};
+      if (s.settingsAccentMode === "custom" && s.settingsCustomAccent) {
+        return hexToRgbString(s.settingsCustomAccent);
+      }
+      if (s.settingsAccentMode === "cover") {
+        return state.themeRgb || "96, 205, 255";
+      }
+      if (state.systemAccentRgb) return state.systemAccentRgb;
+      if (state.programAccentRgb) return state.programAccentRgb;
+      return state.themeRgb || "96, 205, 255";
+    }
+
+    function hexToRgbString(hex) {
+      const clean = (hex || "#60cdff").replace("#", "");
+      if (clean.length !== 6) return "255, 255, 255";
+      const num = parseInt(clean, 16);
+      return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
+    }
+
+    function applyPlayPauseUI(isPlaying) {
+      const changed = state.isPlaying !== isPlaying;
+      state.isPlaying = isPlaying;
+      const playSvg = document.getElementById("dt-icon-play");
+      const pauseSvg = document.getElementById("dt-icon-pause");
+      if (playSvg && pauseSvg) {
+        playSvg.setAttribute("class", isPlaying ? "icon-hidden" : "icon-visible");
+        pauseSvg.setAttribute("class", isPlaying ? "icon-visible" : "icon-hidden");
+      }
+      if (changed) triggerButtonAnim(document.getElementById("dt-btn-toggle"), "anim-play-pop");
+    }
+
+    function updateRepeatIconUI() {
+      const all = document.getElementById("dt-icon-repeat-all");
+      const one = document.getElementById("dt-icon-repeat-one");
+      const shuf = document.getElementById("dt-icon-repeat-shuffle");
+      const seq = document.getElementById("dt-icon-repeat-seq");
+      all?.classList.add("hidden");
+      one?.classList.add("hidden");
+      shuf?.classList.add("hidden");
+      seq?.classList.add("hidden");
+      if (dtSettings.playOrderMode === "shuffle") shuf?.classList.remove("hidden");
+      else if (dtSettings.playOrderMode === "repeat-one") one?.classList.remove("hidden");
+      else if (dtSettings.playOrderMode === "sequential") seq?.classList.remove("hidden");
+      else all?.classList.remove("hidden");
+
+      const btnRepeat = document.getElementById("dt-btn-repeat");
+      if (btnRepeat) {
+        if (state.active && state.canChangeMode === false) {
+          btnRepeat.style.pointerEvents = "none";
+          btnRepeat.style.opacity = "0.38";
+          btnRepeat.title = "当前音乐软件未向系统开放播放顺序控制";
+        } else {
+          btnRepeat.style.pointerEvents = "auto";
+          btnRepeat.style.opacity = "1";
+          btnRepeat.title = "切换播放顺序";
+        }
+      }
+    }
+
+    function setupDesktopFallbackMarqueeTrack(vp, lineEl) {
+      if (!lineEl || !vp) return;
+      lineEl.querySelectorAll(".dt-fallback-clone, .dt-fallback-gap").forEach(n => n.remove());
+      lineEl.classList.remove("is-looping");
+      lineEl.style.transform = "translate3d(0,0,0)";
+      lineEl._fallbackOffset = 0;
+      lineEl._fallbackHasStarted = false;
+      updateViewportGradualMask(vp, 0, 0);
+
+      requestAnimationFrame(() => {
+        const contentW = lineEl.scrollWidth;
+        const availW = Math.max(100, vp.clientWidth - 96);
+        if (contentW > availW + 2 && availW > 14) {
+          const origNodes = Array.from(lineEl.childNodes).map(n => n.cloneNode(true));
+          origNodes.forEach(n => {
+            if (n.nodeType === 1) {
+              n.removeAttribute("id");
+              n.classList.add("dt-fallback-clone");
+            }
+          });
+          const gap = document.createElement("span");
+          gap.className = "dt-fallback-gap";
+          gap.style.display = "inline-block";
+          gap.style.width = "48px";
+          lineEl.appendChild(gap);
+          origNodes.forEach(n => lineEl.appendChild(n));
+          lineEl.dataset.unitWidth = String(contentW + 48);
+          lineEl.classList.add("is-looping");
+          updateViewportGradualMask(vp, 0, 9999);
+        } else {
+          lineEl.style.transform = "translate3d(0,0,0)";
+          updateViewportGradualMask(vp, 0, 0);
+        }
+      });
+    }
+
+    function setupDesktopFallbackMarquee() {
+      setupDesktopFallbackMarqueeTrack(vp1El, line1El);
+      if (!vp2El.classList.contains("hidden")) {
+        setupDesktopFallbackMarqueeTrack(vp2El, line2El);
+      }
+    }
+
+    function updateViewportGradualMask(vpEl, shiftX, maxScroll, bleedPx = 48, fadeSpanPx = 68) {
+      if (maxScroll <= 2) {
+        vpEl.classList.remove("is-overflowing");
+        vpEl.style.maskImage = "none";
+        vpEl.style.webkitMaskImage = "none";
+        return;
+      }
+      vpEl.classList.add("is-overflowing");
+      if (!dtSettings.dtFancyCutoff) {
+        vpEl.style.maskImage = "none";
+        vpEl.style.webkitMaskImage = "none";
+        return;
+      }
+
+      const vpW = vpEl.clientWidth || 400;
+      const effFade = Math.max(48, Math.min(fadeSpanPx, Math.floor((vpW - bleedPx * 2) * 0.28)));
+
+      const remaining = Math.max(0, maxScroll - shiftX);
+      let bleedAlphaR = "0.000";
+      let innerFadeR = bleedPx + effFade;
+      if (remaining <= 1) {
+        bleedAlphaR = "1.000";
+        innerFadeR = bleedPx;
+      } else if (remaining < 24) {
+        const edgeZeroR = Math.max(0, Math.min(1, (remaining - 1) / 10));
+        const spanGrowR = Math.max(0, Math.min(1, remaining / 24));
+        bleedAlphaR = (1 - edgeZeroR).toFixed(3);
+        innerFadeR = bleedPx + Math.round(effFade * spanGrowR);
+      }
+
+      let grad = "";
+      if (shiftX > 1) {
+        const edgeZeroT = Math.max(0, Math.min(1, (shiftX - 1) / 10));
+        const spanGrowT = Math.max(0, Math.min(1, shiftX / 24));
+        const bleedAlphaL = (1 - edgeZeroT).toFixed(3);
+        const innerFadeL = bleedPx + Math.round(effFade * spanGrowT);
+        grad = `linear-gradient(90deg, rgba(0,0,0,${bleedAlphaL}) 0px, rgba(0,0,0,${bleedAlphaL}) ${bleedPx}px, #000 ${innerFadeL}px, #000 calc(100% - ${innerFadeR}px), rgba(0,0,0,${bleedAlphaR}) calc(100% - ${bleedPx}px), rgba(0,0,0,${bleedAlphaR}) 100%)`;
+      } else {
+        grad = `linear-gradient(90deg, #000 0px, #000 calc(100% - ${innerFadeR}px), rgba(0,0,0,${bleedAlphaR}) calc(100% - ${bleedPx}px), rgba(0,0,0,${bleedAlphaR}) 100%)`;
+      }
+      vpEl.style.maskImage = grad;
+      vpEl.style.webkitMaskImage = grad;
+    }
+
+    function syncAutoHeightAndAlignment() {
+      wordSpans._metricsCached = false;
+      requestAnimationFrame(() => {
+        wordSpans._metricsCached = false;
+        if (!state.lines || state.lines.length === 0) {
+          const actualDomHeight = Math.ceil(container.offsetHeight || 160) + 12;
+          getHostApi()?.auto_adjust_height?.(actualDomHeight);
+          return;
+        }
+        const availW = Math.max(100, vp1El.clientWidth - 96);
+        const maxScroll1 = Math.max(0, line1El.offsetWidth - availW);
+        if (maxScroll1 <= 2) {
+          currentShiftX1 = 0; targetShiftX1 = 0;
+          line1El.style.transform = "translate3d(0, 0, 0)";
+        }
+        updateViewportGradualMask(vp1El, currentShiftX1, maxScroll1);
+
+        const maxScroll2 = Math.max(0, line2El.offsetWidth - availW);
+        if (maxScroll2 <= 2) {
+          currentShiftX2 = 0; targetShiftX2 = 0;
+          line2El.style.transform = "translate3d(0, 0, 0)";
+        }
+        updateViewportGradualMask(vp2El, currentShiftX2, maxScroll2);
+
+        const actualDomHeight = Math.ceil(container.offsetHeight || 160) + 12;
+        getHostApi()?.auto_adjust_height?.(actualDomHeight);
+        reportHitZonesToBackend();
+      });
+    }
+    window.syncAutoHeightAndAlignment = syncAutoHeightAndAlignment;
+
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => syncAutoHeightAndAlignment());
+      ro.observe(container);
+      ro.observe(stageEl);
+    }
+
+    function applyDesktopSettings(rebuildDom = false) {
+      document.body.classList.toggle("debug-wireframe", Boolean(dtSettings.debugShowWireframe));
+      const root = document.documentElement;
+      const s = dtSettings;
+
+      root.style.setProperty("--dt-scale", ((s.dtScalePct || 100) / 100).toFixed(2));
+      root.style.setProperty("--dt-line1-letter-spacing", `${s.dtLetterSpacing ?? 0.5}px`);
+      root.style.setProperty("--dt-line2-letter-spacing", `${s.dtSecLetterSpacing ?? 0}px`);
+      root.style.setProperty("--dt-sec-font-weight", `${s.dtSecFontWeight || 500}`);
+      root.style.setProperty("--dt-font-size", `${s.dtFontSize || 30}px`);
+      root.style.setProperty("--dt-sec-size", `${s.dtSecFontSize || 20}px`);
+      root.style.setProperty("--dt-font-weight", `${s.dtFontWeight || 700}`);
+      root.style.setProperty("--dt-line-gap", `${s.dtLineGap ?? 10}px`);
+      root.style.setProperty("--dt-ctrl-scale", ((s.dtCtrlScalePct || 90) / 100).toFixed(2));
+      root.style.setProperty("--dt-ctrl-glow-scale", ((s.dtCtrlGlowPct ?? 50) / 100).toFixed(2));
+      root.style.setProperty("--dt-ctrl-gap", `${s.dtCtrlGap ?? 14}px`);
+      root.style.setProperty("--dt-ctrl-radius", s.dtCtrlBgShape === "rounded" ? "9px" : "9999px");
+      root.style.setProperty("--dt-top-margin", `${s.dtTopMargin ?? 8}px`);
+      root.style.setProperty("--dt-ctrl-lyric-gap", `${s.dtCtrlLyricGap ?? 10}px`);
+      root.style.setProperty("--dt-bottom-margin", `${s.dtBottomMargin ?? 10}px`);
+      root.style.setProperty("--dt-bg-alpha", ((s.dtBgOpacity ?? 50) / 100).toFixed(2));
+
+      if (s.dtFontFamily && String(s.dtFontFamily).trim()) {
+        root.style.setProperty("--dt-font-family", `"${s.dtFontFamily}", "Microsoft YaHei", sans-serif`);
+      } else {
+        root.style.removeProperty("--dt-font-family");
+      }
+
+      const btnRepeat = document.getElementById("dt-btn-repeat")
+                     || document.getElementById("dt-btn-mode")
+                     || document.getElementById("dt-btn-order")
+                     || document.getElementById("btn-repeat")
+                     || document.querySelector("[title*='顺序'], [title*='循环'], [title*='播放模式']")
+                     || document.querySelector("#dt-icon-repeat-all, [id*='repeat-all']")?.closest("button");
+
+      const btnLock = document.getElementById("dt-btn-lock")
+                   || document.getElementById("btn-lock")
+                   || document.querySelector("[title*='锁定']")
+                   || document.querySelector("#dt-icon-lock, [id*='lock']")?.closest("button");
+
+      const showRepeat = (s.dtShowBtnRepeat !== false && s.dtControlsCount !== "basic");
+      const showLock = (s.dtShowBtnLock !== false);
+
+      if (btnRepeat) {
+        btnRepeat.classList.toggle("hidden", !showRepeat);
+        btnRepeat.style.setProperty("display", showRepeat ? "" : "none", "important");
+      }
+      if (btnLock) {
+        btnLock.classList.toggle("hidden", !showLock);
+        btnLock.style.setProperty("display", showLock ? "" : "none", "important");
+      }
+      const btnPrev = document.getElementById("dt-btn-prev");
+      const btnToggle = document.getElementById("dt-btn-toggle");
+      const btnNext = document.getElementById("dt-btn-next");
+      if (btnPrev) {
+        btnPrev.classList.toggle("hidden", s.dtShowBtnPrev === false);
+        btnPrev.style.setProperty("display", s.dtShowBtnPrev === false ? "none" : "", "important");
+      }
+      if (btnToggle) {
+        btnToggle.classList.toggle("hidden", s.dtShowBtnToggle === false);
+        btnToggle.style.setProperty("display", s.dtShowBtnToggle === false ? "none" : "", "important");
+      }
+      if (btnNext) {
+        btnNext.classList.toggle("hidden", s.dtShowBtnNext === false);
+        btnNext.style.setProperty("display", s.dtShowBtnNext === false ? "none" : "", "important");
+      }
+
+      const glowScale = (s.dtGlowSize ?? 100) / 100;
+      root.style.setProperty("--dt-glow-r1", `${(16 * glowScale).toFixed(1)}px`);
+      root.style.setProperty("--dt-glow-r2", `${(32 * glowScale).toFixed(1)}px`);
+
+      const speedFactor = Math.max(0.3, (s.dtAnimSpeed || 100) / 100);
+      root.style.setProperty("--dt-switch-dur", `${(0.46 / speedFactor).toFixed(2)}s`);
+
+      const ampFactor = Math.max(0, (s.dtAnimAmplitude ?? 100) / 100);
+      root.style.setProperty("--dt-anim-amp", ampFactor.toFixed(2));
+      const bounceOvershoot = 1 + 0.22 * ampFactor;
+      root.style.setProperty("--dt-spring", `cubic-bezier(0.22, ${bounceOvershoot.toFixed(2)}, 0.36, 1)`);
+
+      let colorRgb = "255, 255, 255";
+      if (s.dtColorMode === "theme") colorRgb = state.themeRgb || "96, 205, 255";
+      else if (s.dtColorMode === "custom") colorRgb = hexToRgbString(s.dtCustomColor);
+      root.style.setProperty("--dt-color-rgb", colorRgb);
+      root.style.setProperty("--dt-theme-rgb", getProgramAccentRgb());
+
+      container.classList.toggle("has-bg", Boolean(s.dtShowBg && (s.dtBgOpacity ?? 50) > 0));
+      container.classList.toggle("hover-fade", Boolean(s.dtHoverFadeEnabled));
+      root.style.setProperty("--dt-hover-lyric-op", (1 - (s.dtHoverLyricTrans ?? 50) / 100).toFixed(2));
+
+      stageEl.classList.toggle("fancy-cutoff", Boolean(s.dtFancyCutoff));
+      ctrlBar.classList.toggle("hidden", !s.dtShowControls);
+      updateRepeatIconUI();
+
+      document.body.classList.toggle("dt-locked", Boolean(s.dtLocked));
+      document.body.classList.toggle("show-unlock-pill", Boolean(s.dtShowLockWhenLocked));
+      if (!s.dtSmartInvert) document.body.classList.remove("smart-inverted");
+
+      getHostApi()?.set_locked?.(Boolean(s.dtLocked), Boolean(s.dtShowLockWhenLocked));
+      getHostApi()?.sync_bg_style?.(Boolean(s.dtShowBg), Number(s.dtBgOpacity ?? 50));
+      getHostApi()?.sync_extra_modes?.(Boolean(s.dtCenterLockX), Boolean(s.dtSmartInvert));
+
+      if (rebuildDom) buildCurrentLyricDOM(false);
+      else syncAutoHeightAndAlignment();
+    }
+
+    window.addEventListener("pywebviewready", () => {
+      applyDesktopSettings(false);
+    });
+    window.addEventListener("resize", () => {
+      syncAutoHeightAndAlignment();
+      if (!state.lines || state.lines.length === 0) setupDesktopFallbackMarquee();
+    });
+
+    document.getElementById("dt-btn-lock").onclick = () => {
+      dtSettings.dtLocked = true;
+      applyDesktopSettings(false);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "field_update", key: "dtLocked", value: true, sender: "desktop" }));
+      }
+    };
+
+    unlockBtn.onclick = () => {
+      dtSettings.dtLocked = false;
+      unlockBtn.classList.remove("pill-visible", "native-hover");
+      applyDesktopSettings(false);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "field_update", key: "dtLocked", value: false, sender: "desktop" }));
+      }
+    };
+
+    document.getElementById("dt-close-btn").onclick = () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "field_update", key: "dtEnabled", value: false, sender: "desktop" }));
+      }
+      getHostApi()?.close_process?.();
+    };
+
+    function sendCmd(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "cmd", payload }));
+      }
+    }
+
+    document.getElementById("dt-btn-prev").onclick = (e) => {
+      triggerButtonAnim(e.currentTarget, "anim-prev");
+      sendCmd({ action: "prev" });
+    };
+    document.getElementById("dt-btn-toggle").onclick = () => {
+      applyPlayPauseUI(!state.isPlaying);
+      sendCmd({ action: "toggle" });
+    };
+    document.getElementById("dt-btn-next").onclick = (e) => {
+      triggerButtonAnim(e.currentTarget, "anim-next");
+      sendCmd({ action: "next" });
+    };
+    document.getElementById("dt-btn-repeat").onclick = (e) => {
+      if (state.canChangeMode === false) return;
+      const isSpotify = Boolean(state.app && state.app.toLowerCase().includes("spotify"));
+      const nextMap = isSpotify
+        ? { "repeat-all": "repeat-one", "repeat-one": "shuffle", "shuffle": "repeat-all", "sequential": "repeat-all" }
+        : { "repeat-all": "repeat-one", "repeat-one": "shuffle", "shuffle": "sequential", "sequential": "repeat-all" };
+      dtSettings.playOrderMode = nextMap[dtSettings.playOrderMode] || "repeat-all";
+      triggerButtonAnim(e.currentTarget, dtSettings.playOrderMode === "shuffle" ? "anim-shuffle" : "anim-repeat");
+      updateRepeatIconUI();
+      sendCmd({ action: "mode", mode: dtSettings.playOrderMode });
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "field_update", key: "playOrderMode", value: dtSettings.playOrderMode, sender: "desktop" }));
+      }
+    };
+
+    function parseLyrics(yrc, lrc, trans) {
+      if (dtSettings.filterPseudoInstrumentalLyrics !== false) {
+        const rawCheck = (lrc || yrc || "").replace(/\[\d+[:,]\d+(?:\.\d+)?\]/g, "").replace(/\(\d+,\d+,\d+\)/g, "");
+        const validLines = rawCheck.split("\n").map(s => s.trim()).filter(Boolean);
+        if (validLines.length > 0 && validLines.length <= 4) {
+          const joined = validLines.join("");
+          if (/纯音乐|请欣赏|Instrumental|没有填词|暂无歌词|作词\s*[:：]\s*无/i.test(joined)) {
+            return [];
+          }
+        }
+      }
+      const transList = [];
+      if (trans) {
+        const tReg = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)/;
+        trans.split("\n").forEach(l => {
+          const m = l.match(tReg);
+          if (m && m[4].trim()) {
+            const min = parseInt(m[1], 10), sec = parseInt(m[2], 10);
+            const frac = m[3] ? (m[3].length === 1 ? parseInt(m[3], 10) * 100 : (m[3].length === 2 ? parseInt(m[3], 10) * 10 : parseInt(m[3], 10))) : 0;
+            transList.push({ ms: min * 60000 + sec * 1000 + frac, text: m[4].trim() });
+          }
+        });
+      }
+      const findClosestTrans = (startMs) => {
+        let best = "", minDiff = 2400;
+        for (let i = 0; i < transList.length; i++) {
+          const d = Math.abs(transList[i].ms - startMs);
+          if (d < minDiff) { minDiff = d; best = transList[i].text; }
+        }
+        return best;
+      };
+
+      if (yrc && yrc.includes("](")) {
+        const lines = [];
+        const reg = /\((\d+),(\d+),\d+\)([^(]+)/g;
+        yrc.split("\n").forEach(raw => {
+          const m = raw.match(/^\[(\d+),(\d+)\](.*)/);
+          if (m) {
+            const st = parseInt(m[1], 10), words = [];
+            let wm;
+            while ((wm = reg.exec(m[3])) !== null) {
+              words.push({ start: parseInt(wm[1], 10), dur: Math.max(40, parseInt(wm[2], 10)), text: wm[3] });
+            }
+            if (words.length > 0) lines.push({ start: st, words, trans: findClosestTrans(st) });
+          }
+        });
+        if (lines.length > 0) return lines;
+      }
+
+      const timeTagGlobalRe = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+      const parsed = [];
+      (lrc || "").split("\n").forEach(l => {
+        const text = l.replace(timeTagGlobalRe, "").replace(/\[.*?\]/g, "").trim();
+        if (!text) return;
+        let m;
+        timeTagGlobalRe.lastIndex = 0;
+        while ((m = timeTagGlobalRe.exec(l)) !== null) {
+          const min = parseInt(m[1], 10), sec = parseInt(m[2], 10);
+          const frac = m[3] ? (m[3].length === 1 ? parseInt(m[3], 10) * 100 : (m[3].length === 2 ? parseInt(m[3], 10) * 10 : parseInt(m[3], 10))) : 0;
+          parsed.push({ start: min * 60000 + sec * 1000 + frac, text });
+        }
+      });
+      parsed.sort((a, b) => a.start - b.start);
+      return parsed.map((item, i) => {
+        const next = parsed[i + 1];
+        const totalDur = next ? Math.max(600, next.start - item.start) : 4000;
+        const rawTokens = item.text.match(/[a-zA-Z0-9']+[,\.!?;:'"”’\)\]]*\s*|[\u4e00-\u9fa5][，。！？；：、”’）》】]*|\S+\s*/g) || [item.text];
+        const tokenDur = totalDur / Math.max(1, rawTokens.length);
+        const words = rawTokens.map((tk, cIdx) => ({
+          start: Math.round(item.start + cIdx * tokenDur),
+          dur: Math.max(40, Math.round(tokenDur)),
+          text: tk
+        }));
+        return { start: item.start, words, trans: findClosestTrans(item.start) };
+      });
+    }
+
+    function triggerLineSwitchAnim() {
+      let cls = "anim-dt-ud";
+      if (dtSettings.dtSwitchEffect === "lr") cls = "anim-dt-lr";
+      else if (dtSettings.dtSwitchEffect === "zoom") cls = "anim-dt-zoom";
+
+      [vp1El, vp2El].forEach(el => {
+        el.classList.remove("anim-dt-ud", "anim-dt-lr", "anim-dt-zoom");
+        void el.offsetWidth;
+        el.classList.add(cls);
+      });
+    }
+
+    function buildCurrentLyricDOM(animate = true) {
+      line1El.innerHTML = "";
+      line1El.style.transform = "translate3d(0, 0, 0)";
+      line2El.style.transform = "translate3d(0, 0, 0)";
+      currentShiftX1 = 0; targetShiftX1 = 0;
+      currentShiftX2 = 0; targetShiftX2 = 0;
+      wordSpans = [];
+
+      line1El.querySelectorAll(".dt-fallback-clone, .dt-fallback-gap").forEach(n => n.remove());
+      line2El.querySelectorAll(".dt-fallback-clone, .dt-fallback-gap").forEach(n => n.remove());
+      line1El.classList.remove("is-looping");
+      line2El.classList.remove("is-looping");
+      line1El._fallbackOffset = 0;
+      line1El._fallbackHasStarted = false;
+      line2El._fallbackOffset = 0;
+      line2El._fallbackHasStarted = false;
+
+      const isSingle = dtSettings.dtLineMode === "single";
+
+      if (!state.lines || state.lines.length === 0) {
+        line1El.textContent = (isSingle && state.artist)
+          ? `${state.title || "Aura Prism"} · ${state.artist}`
+          : (state.title || "Aura Prism");
+        line2El.textContent = state.artist || "";
+        vp2El.classList.toggle("hidden", isSingle || !state.artist);
+        syncAutoHeightAndAlignment();
+        setupDesktopFallbackMarquee();
+        return;
+      }
+
+      const idx = Math.max(0, state.activeLineIdx);
+      const cur = state.lines[idx];
+      if (!cur) return;
+
+      cur.words.forEach(w => {
+        const span = document.createElement("span");
+        span.className = "dt-word";
+        span.innerHTML = `<span class="dt-word-glow">${w.text}</span><span class="dt-word-base">${w.text}</span><span class="dt-word-fill">${w.text}</span>`;
+        line1El.appendChild(span);
+        wordSpans.push(span);
+      });
+
+      const showTrans = (dtSettings.dtShowTranslation !== false && dtSettings.dtSecondLineContent !== "next");
+      const next = state.lines[idx + 1];
+      const nextText = next ? next.words.map(x => x.text).join("") : "";
+      const secText = showTrans ? (cur.trans || nextText) : (nextText || cur.trans);
+
+      line2El.textContent = secText;
+      vp2El.classList.toggle("hidden", isSingle || !secText);
+
+      if (animate) triggerLineSwitchAnim();
+      syncAutoHeightAndAlignment();
+    }
+
+    requestAnimationFrame(function loop(now) {
+      requestAnimationFrame(loop);
+      if (dtSettings.debugFpsLimitEnabled && dtSettings.debugFpsLimitMax > 0) {
+        const targetFps = Math.min(1024, Math.max(10, dtSettings.debugFpsLimitMax));
+        const minFrameInterval = 1000 / targetFps;
+        if (now - lastLoopPerf < minFrameInterval - 0.4) return;
+      }
+      const dtSec = Math.min(0.1, Math.max(0.001, (now - lastLoopPerf) / 1000));
+      lastLoopPerf = now;
+
+      let curMs = state.positionMs + (state.isPlaying ? (now - state.basePerfNow) : 0) + state.lyricOffsetMs;
+
+      if (state.lines.length === 0) {
+        if (line1El && line1El.classList.contains("is-looping")) {
+          const loopW = parseFloat(line1El.dataset.unitWidth || "0");
+          if (loopW > 10) {
+            const spd = Number(dtSettings.titleMarqueeSpeed || 24);
+            line1El._fallbackOffset = ((line1El._fallbackOffset || 0) + spd * dtSec) % loopW;
+            if (line1El._fallbackOffset >= 24) line1El._fallbackHasStarted = true;
+            const tr1 = `translate3d(${-line1El._fallbackOffset.toFixed(1)}px, 0, 0)`;
+            line1El.style.transform = tr1;
+            const maskShift1 = line1El._fallbackHasStarted ? Math.max(24, line1El._fallbackOffset) : line1El._fallbackOffset;
+            updateViewportGradualMask(vp1El, maskShift1, 9999);
+          }
+        }
+        if (line2El && !vp2El.classList.contains("hidden") && line2El.classList.contains("is-looping")) {
+          const loopW = parseFloat(line2El.dataset.unitWidth || "0");
+          if (loopW > 10) {
+            const spd = Number(dtSettings.artistMarqueeSpeed || 24);
+            line2El._fallbackOffset = ((line2El._fallbackOffset || 0) + spd * dtSec) % loopW;
+            if (line2El._fallbackOffset >= 24) line2El._fallbackHasStarted = true;
+            const tr2 = `translate3d(${-line2El._fallbackOffset.toFixed(1)}px, 0, 0)`;
+            line2El.style.transform = tr2;
+            const maskShift2 = line2El._fallbackHasStarted ? Math.max(24, line2El._fallbackOffset) : line2El._fallbackOffset;
+            updateViewportGradualMask(vp2El, maskShift2, 9999);
+          }
+        }
+      }
+
+      if (state.lines.length > 0) {
+        let idx = -1;
+        for (let i = 0; i < state.lines.length; i++) {
+          if (curMs >= state.lines[i].start) idx = i;
+          else break;
+        }
+        if (idx !== state.activeLineIdx) {
+          state.activeLineIdx = idx;
+          buildCurrentLyricDOM(true);
+        }
+
+        const cur = state.lines[Math.max(0, state.activeLineIdx)];
+        const speedFactor = Math.max(0.3, (dtSettings.dtAnimSpeed || 100) / 100);
+
+        if (cur && wordSpans.length > 0) {
+          if (!wordSpans._metricsCached) {
+            for (let i = 0; i < wordSpans.length; i++) {
+              const sEl = wordSpans[i];
+              if (sEl) {
+                sEl._w = sEl.offsetWidth || 20;
+                sEl._l = sEl.offsetLeft || 0;
+              }
+            }
+            wordSpans._availW = Math.max(100, vp1El.clientWidth - 96);
+            wordSpans._totalW1 = line1El.offsetWidth || 0;
+            wordSpans._totalW2 = line2El.offsetWidth || 0;
+            wordSpans._metricsCached = true;
+          }
+
+          let currentSungX = 0;
+          let totalCumulativeWordW = 0;
+          let sungCumulativeWordW = 0;
+
+          cur.words.forEach((w, wi) => {
+            const sp = wordSpans[wi];
+            if (!sp) return;
+            const wWidth = sp._w || 20;
+            const wLeft = sp._l || 0;
+            totalCumulativeWordW += wWidth;
+
+            const effDur = Math.max(30, w.dur / speedFactor);
+            const p = (curMs - w.start) / effDur;
+            if (p <= 0) {
+              if (sp._pState !== 0) {
+                sp._pState = 0;
+                sp.style.setProperty("--p1", "0%");
+                sp.style.setProperty("--p2", "0%");
+                sp.style.setProperty("--glow-alpha", "0");
+              }
+            } else if (p >= 1) {
+              if (sp._pState !== 1) {
+                sp._pState = 1;
+                sp.style.setProperty("--p1", "100%");
+                sp.style.setProperty("--p2", "100%");
+                sp.style.setProperty("--glow-alpha", "0.92");
+              }
+              currentSungX = wLeft + wWidth;
+              sungCumulativeWordW += wWidth;
+            } else {
+              sp._pState = 2;
+              const easeP = 1 - Math.pow(1 - p, 2.4);
+              const p1 = easeP * 100;
+              const p2 = Math.min(100, p1 + 26);
+              sp.style.setProperty("--p1", `${p1.toFixed(1)}%`);
+              sp.style.setProperty("--p2", `${p2.toFixed(1)}%`);
+              sp.style.setProperty("--glow-alpha", (0.95 * easeP).toFixed(2));
+              currentSungX = wLeft + wWidth * easeP;
+              sungCumulativeWordW += wWidth * easeP;
+            }
+          });
+
+          const lineStartMs = cur.start || 0;
+          const lastWord = cur.words[cur.words.length - 1];
+          const lineTotalDur = Math.max(800, (lastWord ? (lastWord.start + lastWord.dur - lineStartMs) : 3000));
+          const timeProg = Math.max(0, Math.min(1, (curMs - lineStartMs) / (lineTotalDur * 0.85)));
+          const wordProg = totalCumulativeWordW > 1 ? Math.max(0, Math.min(1, sungCumulativeWordW / totalCumulativeWordW)) : 0;
+          const effectiveProg = Math.max(timeProg, wordProg);
+
+          const smoothFactor = 1 - Math.exp(-dtSec * 10);
+          const availW = wordSpans._availW || Math.max(100, vp1El.clientWidth - 96);
+          const totalW1 = wordSpans._totalW1 || line1El.offsetWidth;
+          const maxScroll1 = Math.max(0, totalW1 - availW);
+
+          if (maxScroll1 > 2) {
+            targetShiftX1 = Math.max(0, Math.min(maxScroll1, currentSungX - availW * 0.42));
+            currentShiftX1 += (targetShiftX1 - currentShiftX1) * smoothFactor;
+            if (Math.abs(targetShiftX1 - currentShiftX1) < 0.35) currentShiftX1 = targetShiftX1;
+            const tr1 = `translate3d(${-currentShiftX1.toFixed(2)}px, 0, 0)`;
+            if (line1El._lastTr !== tr1) {
+              line1El._lastTr = tr1;
+              line1El.style.transform = tr1;
+            }
+          } else {
+            currentShiftX1 = 0; targetShiftX1 = 0;
+            if (line1El._lastTr !== "translate3d(0, 0, 0)") {
+              line1El._lastTr = "translate3d(0, 0, 0)";
+              line1El.style.transform = "translate3d(0, 0, 0)";
+            }
+          }
+          updateViewportGradualMask(vp1El, currentShiftX1, maxScroll1);
+
+          const totalW2 = wordSpans._totalW2 || line2El.offsetWidth;
+          const maxScroll2 = Math.max(0, totalW2 - availW);
+          const isSecondLineNextLyric = (dtSettings.dtShowTranslation === false || dtSettings.dtSecondLineContent === "next" || !cur.trans);
+
+          if (isSecondLineNextLyric) {
+            currentShiftX2 = 0; targetShiftX2 = 0;
+            if (line2El._lastTr !== "translate3d(0, 0, 0)") {
+              line2El._lastTr = "translate3d(0, 0, 0)";
+              line2El.style.transform = "translate3d(0, 0, 0)";
+            }
+            updateViewportGradualMask(vp2El, 0, maxScroll2);
+          } else if (maxScroll2 > 2 && !vp2El.classList.contains("hidden")) {
+            const transCurrentX = effectiveProg * totalW2;
+            targetShiftX2 = Math.max(0, Math.min(maxScroll2, transCurrentX - availW * 0.35));
+            currentShiftX2 += (targetShiftX2 - currentShiftX2) * smoothFactor;
+            if (Math.abs(targetShiftX2 - currentShiftX2) < 0.35) currentShiftX2 = targetShiftX2;
+            const tr2 = `translate3d(${-currentShiftX2.toFixed(2)}px, 0, 0)`;
+            if (line2El._lastTr !== tr2) {
+              line2El._lastTr = tr2;
+              line2El.style.transform = tr2;
+            }
+            updateViewportGradualMask(vp2El, currentShiftX2, maxScroll2);
+          } else {
+            currentShiftX2 = 0; targetShiftX2 = 0;
+            if (line2El._lastTr !== "translate3d(0, 0, 0)") {
+              line2El._lastTr = "translate3d(0, 0, 0)";
+              line2El.style.transform = "translate3d(0, 0, 0)";
+            }
+            updateViewportGradualMask(vp2El, 0, maxScroll2);
+          }
+        }
+      }
+    });
+
+    function connect() {
+      ws = new WebSocket("ws://127.0.0.1:38765");
+      ws.onopen = () => ws.send(JSON.stringify({ type: "request_sync" }));
+      ws.onmessage = (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          if (!d) return;
+
+          if (d.type === "field_sync" && d.key) {
+            if (d.key === "dtEnabled" && !d.value) {
+              getHostApi()?.close_process?.();
+              return;
+            }
+            dtSettings[d.key] = d.value;
+            const needDom = ["dtLineMode", "dtSecondLineContent"].includes(d.key);
+            applyDesktopSettings(needDom);
+            return;
+          }
+
+          if (d.type === "play_mode_sync" && d.mode) {
+            dtSettings.playOrderMode = d.mode;
+            updateRepeatIconUI();
+            return;
+          }
+
+          if (d.type === "shuffle_failed" && d.fallbackMode) {
+            dtSettings.playOrderMode = d.fallbackMode;
+            updateRepeatIconUI();
+            return;
+          }
+
+          if (d.type === "theme_sync" && d.themeRgb) {
+            state.themeRgb = d.themeRgb;
+            applyDesktopSettings(false);
+            return;
+          }
+          if (d.type === "app_theme_sync" && d.themeRgb) {
+            state.programAccentRgb = d.themeRgb;
+            root.style.setProperty("--dt-theme-rgb", getProgramAccentRgb());
+            return;
+          }
+
+          if (d.type === "settings_sync" || d.type === "settings_update") {
+            if (d.system_theme?.accentRgb) state.systemAccentRgb = d.system_theme.accentRgb;
+            else if (d.systemTheme?.accentRgb) state.systemAccentRgb = d.systemTheme.accentRgb;
+            if (d.settings) {
+              if (d.settings.dtEnabled === false) {
+                getHostApi()?.close_process?.();
+                return;
+              }
+              dtSettings = { ...dtSettings, ...d.settings };
+            }
+            if (typeof d.lyricOffsetMs === "number") state.lyricOffsetMs = d.lyricOffsetMs;
+            if (d.themeRgb) state.themeRgb = d.themeRgb;
+            applyDesktopSettings(true);
+            return;
+          }
+
+          if (d.active !== undefined) {
+            if (!d.active) {
+              if (state.active || (state.lines && state.lines.length > 0) || state.artist !== "等待音乐播放...") {
+                state.active = false;
+                state.isPlaying = false;
+                state.canChangeMode = false;
+                state.title = "Aura Prism";
+                state.artist = "等待音乐播放...";
+                state.lines = [];
+                state.activeLineIdx = -1;
+                state.positionMs = 0;
+                state.rawYrc = "";
+                state.rawLrc = "";
+                applyPlayPauseUI(false);
+                updateRepeatIconUI();
+                buildCurrentLyricDOM(false);
+              }
+              return;
+            }
+            state.active = true;
+            state.canChangeMode = Boolean(d.can_change_mode);
+            updateRepeatIconUI();
+            const changed = (d.title !== state.title || d.artist !== state.artist);
+            state.title = d.title || "未知曲目";
+            state.artist = d.artist || "";
+            applyPlayPauseUI(Boolean(d.is_playing));
+            const incomingPos = d.position_ms || 0;
+            if (changed || !d.is_playing || state.positionMs <= 0) {
+              state.positionMs = incomingPos;
+              state.basePerfNow = performance.now();
+            } else if (incomingPos > 0) {
+              const estMs = state.positionMs + (performance.now() - state.basePerfNow);
+              const diff = incomingPos - estMs;
+              if (diff >= -350 && diff < 800) {
+                if (diff > 50) state.positionMs += diff * 0.15;
+              } else if (diff >= -1200 && diff < -350) {
+                state.positionMs += diff * 0.35;
+              } else {
+                state.positionMs = incomingPos;
+                state.basePerfNow = performance.now();
+              }
+            }
+
+            const newLines = parseLyrics(d.yrc, d.lrc, d.tlyric || "");
+            const lyricsChanged = (d.yrc !== state.rawYrc || d.lrc !== state.rawLrc);
+            if (changed || lyricsChanged) {
+              state.rawYrc = d.yrc;
+              state.rawLrc = d.lrc;
+              state.lines = newLines;
+              state.activeLineIdx = -1;
+              buildCurrentLyricDOM(true);
+            }
+          }
+        } catch (e) {}
+      };
+      ws.onclose = () => setTimeout(connect, 1500);
+    }
+
+    connect();
+  </script>
+  <style>
+  @keyframes dtPrevLineExitUp {
+    0% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0) scale(1); }
+    100% { opacity: 0; filter: blur(6px); transform: translate3d(0, -115%, 0) scale(0.90); }
+  }
+  @keyframes dtLine2PromoteTo1 {
+    0% { opacity: 0.72; filter: blur(1px); transform: translate3d(0, calc(100% + var(--dt-line-gap, 10px)), 0) scale(var(--dt-sec-to-main-ratio, 0.67)); }
+    100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes dtLine3EnterFromBottom {
+    0% { opacity: 0; filter: blur(6px); transform: translate3d(0, 115%, 0) scale(0.90); }
+    100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0) scale(1); }
+  }
+
+  #dt-lines-stage {
+    position: relative;
+  }
+  .dt-ghost-exit-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+    font-size: calc(var(--dt-font-size) * var(--dt-scale));
+    font-weight: var(--dt-font-weight);
+    letter-spacing: var(--dt-line1-letter-spacing, 0.5px);
+    color: rgba(var(--dt-color-rgb), 0.90);
+    transform-origin: center center !important;
+    animation: dtPrevLineExitUp var(--dt-lyric-switch-dur, 0.50s) var(--dt-lyric-spring, cubic-bezier(0.22, 1.32, 0.36, 1)) forwards;
+  }
+  .anim-dt-promote-line1 {
+    transform-origin: center center !important;
+    animation: dtLine2PromoteTo1 var(--dt-lyric-switch-dur, 0.50s) var(--dt-lyric-spring, cubic-bezier(0.22, 1.32, 0.36, 1));
+  }
+  .anim-dt-enter-line2 {
+    transform-origin: center center !important;
+    animation: dtLine3EnterFromBottom var(--dt-lyric-switch-dur, 0.50s) var(--dt-lyric-spring, cubic-bezier(0.22, 1.32, 0.36, 1));
+  }
+</style>
+
+<script>
+  (function setupDesktopV14ScrollFixed() {
+    let prevDtMainText = "";
+    let lastDtActiveIdx = -1;
+
+    [vp1El, vp2El].forEach(el => {
+      el?.addEventListener("animationend", () => {
+        el.classList.remove("anim-dt-promote-line1", "anim-dt-enter-line2", "anim-dt-ud", "anim-dt-lr", "anim-dt-zoom");
+      });
+    });
+
+    function syncDesktopRelayVars() {
+      const root = document.documentElement;
+      const s = dtSettings;
+      const spd = Math.max(0.25, (s.dtLyricSwitchSpeed ?? 80) / 100);
+      const dur = (0.45 / spd).toFixed(2);
+      const bounce = 1 + ((s.dtLyricSpringBounce ?? 40) / 100) * 0.45;
+      const mainSz = Number(s.dtFontSize || 30);
+      const secSz = Number(s.dtSecFontSize || 20);
+      root.style.setProperty("--dt-lyric-switch-dur", `${dur}s`);
+      root.style.setProperty("--dt-lyric-spring", `cubic-bezier(0.22, ${bounce.toFixed(2)}, 0.36, 1)`);
+      root.style.setProperty("--dt-sec-to-main-ratio", (secSz / Math.max(1, mainSz)).toFixed(3));
+    }
+
+    const origApplyDt = applyDesktopSettings;
+    applyDesktopSettings = function(rebuildDom = false) {
+      origApplyDt(rebuildDom);
+      syncDesktopRelayVars();
+    };
+
+    const origBuildDt = buildCurrentLyricDOM;
+    buildCurrentLyricDOM = function(animate = true) {
+      const idx = Math.max(0, state.activeLineIdx);
+      const cur = state.lines && state.lines[idx];
+      const isDoubleMode = (dtSettings.dtLineMode !== "single");
+      const secondLineIsNextLyric = isDoubleMode && (dtSettings.dtShowTranslation === false || dtSettings.dtSecondLineContent === "next" || !(cur && cur.trans));
+      const useThreeLineRelay = Boolean(
+        animate &&
+        dtSettings.dtTwoLineLyricAnim !== false &&
+        secondLineIsNextLyric &&
+        state.lines.length > 0 &&
+        state.activeLineIdx !== lastDtActiveIdx
+      );
+
+      const oldText = prevDtMainText;
+      line1El.classList.remove("anim-dt-promote-line1");
+      line2El.classList.remove("anim-dt-enter-line2");
+
+      origBuildDt(useThreeLineRelay ? false : animate);
+
+      if (cur && cur.words) {
+        prevDtMainText = cur.words.map(w => w.text).join("");
+      }
+      lastDtActiveIdx = state.activeLineIdx;
+
+      if (useThreeLineRelay) {
+        [vp1El, vp2El].forEach(el => el.classList.remove("anim-dt-ud", "anim-dt-lr", "anim-dt-zoom", "anim-dt-promote-line1", "anim-dt-enter-line2"));
+
+        stageEl.querySelectorAll(".dt-ghost-exit-line").forEach(n => n.remove());
+        if (oldText) {
+          const ghost = document.createElement("div");
+          ghost.className = "dt-ghost-exit-line";
+          ghost.textContent = oldText;
+          stageEl.appendChild(ghost);
+          setTimeout(() => ghost.remove(), 680);
+        }
+
+        void vp1El.offsetWidth;
+        vp1El.classList.add("anim-dt-promote-line1");
+
+        void vp2El.offsetWidth;
+        vp2El.classList.add("anim-dt-enter-line2");
+      } else {
+        vp1El.classList.remove("anim-dt-promote-line1");
+        vp2El.classList.remove("anim-dt-enter-line2");
+      }
+    };
+
+    syncDesktopRelayVars();
+  })();
+</script>
+</body>
+</html>

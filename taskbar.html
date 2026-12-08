@@ -1,0 +1,2893 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thefen Taskbar Lyric Host</title>
+  <style>
+    :root {
+      --tb-font-size: 16px;
+      --tb-sec-size: 12px;
+      --tb-font-weight: 600;
+      --tb-line-gap: 2px;
+      --tb-color-rgb: 255, 255, 255;
+      --tb-base-rgb: 255, 255, 255;
+      --tb-glow-r1: 10px;
+      --tb-glow-r2: 20px;
+      --tb-switch-dur: 0.42s;
+      --tb-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+      --tb-font-family: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+
+      --tb-cover-size: 26px;
+      --tb-title-size: 13px;
+      --tb-artist-size: 11px;
+      --tb-title-weight: 700;
+      --tb-artist-weight: 500;
+      --tb-meta-gap: 4px;
+      --tb-meta-max-w: 135px;
+      --tb-meta-glow-r1: 0px;
+      --tb-meta-glow-r2: 0px;
+      --tb-meta-glow-alpha: 0;
+      --tb-title-ls: 0px;
+      --tb-artist-ls: 0px;
+      --tb-line1-ls: 0.5px;
+      --tb-line2-ls: 0px;
+      --tb-sec-weight: 500;
+
+      --tb-ctrl-size: 26px;
+      --tb-ctrl-radius: 9999px;
+    }
+
+    @keyframes tbSwitchFade {
+      0% { opacity: 0; filter: blur(2px); }
+      100% { opacity: 1; filter: blur(0px); }
+    }
+    .anim-tb-fade { animation: tbSwitchFade var(--tb-switch-dur) ease-out; }
+
+    body.tb-theme-light {
+      --tb-base-rgb: 24, 24, 30;
+    }
+    body.tb-theme-light.color-mode-white {
+      --tb-color-rgb: 24, 24, 30 !important;
+    }
+    body.tb-theme-light.color-mode-white .tb-word-glow {
+      text-shadow: 0 1px 5px rgba(0, 0, 0, calc(var(--glow-alpha, 0) * 0.28)) !important;
+    }
+
+    ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-font-smoothing: antialiased; }
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden !important;
+      background: transparent !important; background-color: transparent !important;
+      font-family: var(--tb-font-family) !important;
+      transition: opacity 0.18s ease;
+    }
+
+    body.squeezed-hidden {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    #tb-stage {
+      width: 100%; height: 100vh;
+      display: flex; align-items: center;
+      padding: 0 3px; overflow: visible;
+    }
+
+    #tb-dock-box {
+      width: 100%; height: 100%;
+      display: flex; align-items: center;
+      gap: 0px; min-width: 0; overflow: visible;
+    }
+    #tb-dock-box > * {
+      margin-left: 5px;
+      margin-right: 5px;
+    }
+    #tb-stage.align-right #tb-dock-box { justify-content: flex-end; }
+    #tb-stage.align-left #tb-dock-box { justify-content: flex-start; }
+
+    /* 1. 曲绘缩略图（支持 8~64px 与质量重采样） */
+    #tb-cover-wrap,
+    #tb-meta-wrap,
+    #tb-controls-wrap,
+    #tb-spec-wrap,
+    .tb-ctrl-btn,
+    #tb-lyrics-box {
+      transition: width 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  max-width 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  min-width 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  flex-basis 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  margin 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.24s ease,
+                  transform 0.32s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    #tb-cover-wrap {
+      width: var(--tb-cover-size);
+      height: var(--tb-cover-size);
+      border-radius: calc(var(--tb-cover-size) * 0.22);
+      overflow: hidden; flex-shrink: 0;
+      background: rgba(128, 128, 140, 0.18);
+      border: var(--tb-cover-stroke-w, 0px) solid var(--tb-cover-stroke-color, transparent);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.26);
+    }
+    #default_cover {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+
+    /* 2. 歌名与作者信息区（同行模式下短歌名自动收缩宽度，作者紧贴向左靠拢） */
+    #tb-meta-wrap {
+      display: flex; flex-direction: column; justify-content: center;
+      width: var(--tb-meta-max-w, 135px) !important;
+      min-width: var(--tb-meta-max-w, 135px) !important;
+      max-width: var(--tb-meta-max-w, 135px) !important;
+      flex: 0 0 var(--tb-meta-max-w, 135px) !important;
+      overflow: hidden;
+    }
+    #tb-meta-wrap:not(.single-line-meta) #tb-artist-vp {
+      margin-top: var(--tb-meta-gap);
+    }
+    #tb-meta-wrap.single-line-meta {
+      flex-direction: row; align-items: baseline; justify-content: flex-start;
+    }
+    #tb-meta-wrap.single-line-meta .tb-meta-vp {
+      width: auto;
+    }
+    #tb-meta-wrap.single-line-meta #tb-artist-vp {
+      margin-left: var(--tb-meta-gap);
+    }
+
+    .tb-meta-vp {
+      width: 100%; max-width: 100%; min-width: 0;
+      overflow-x: clip; overflow-y: visible;
+      white-space: nowrap; position: relative;
+      padding: 4px 0; margin: -4px 0;
+    }
+    .tb-meta-vp.fancy-cutoff.is-scrolling {
+      mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.25) 6%, #000 15%, #000 calc(100% - 24px), transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.25) 6%, #000 15%, #000 calc(100% - 24px), transparent 100%);
+    }
+    .tb-meta-track {
+      display: inline-flex; align-items: baseline; white-space: nowrap; will-change: transform;
+    }
+    .tb-meta-gap { display: inline-block; width: 28px; flex-shrink: 0; }
+    .tb-meta-inline-sep { display: inline-block; width: 0px; margin-left: var(--tb-meta-gap); flex-shrink: 0; }
+
+    /* 关键修复：关闭滚动时的静态省略号与文字样式同步 */
+    .tb-meta-vp.static-ellipsis {
+      mask-image: none !important;
+      -webkit-mask-image: none !important;
+      display: block !important;
+      overflow: hidden !important;
+      min-width: 0 !important;
+    }
+    /* 多行模式下：宽度占满 */
+    #tb-meta-wrap:not(.single-line-meta) .tb-meta-vp.static-ellipsis {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    /* 单行模式下：允许弹性收缩，尊重分配宽度 */
+    #tb-meta-wrap.single-line-meta .tb-meta-vp.static-ellipsis {
+      flex: 0 1 auto !important;
+    }
+
+    /* 核心：将 track 设为唯一的截断块容器，并在容器上直接继承字号与字重，确保省略号 ... 绝对跟随文字 */
+    .tb-meta-vp.static-ellipsis .tb-meta-track {
+      display: block !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
+      transform: none !important;
+      box-sizing: border-box !important;
+    }
+
+    /* 歌名容器：绑定歌名字号、粗细、颜色与光晕，省略号严格跟随歌名 */
+    #tb-title-vp.static-ellipsis #tb-title-track {
+      font-size: var(--tb-title-size) !important;
+      font-weight: var(--tb-title-weight) !important;
+      line-height: 1.22 !important;
+      color: rgba(var(--tb-base-rgb), 0.96) !important;
+      text-shadow: 0 0 var(--tb-meta-glow-r1) rgba(var(--tb-color-rgb), var(--tb-meta-glow-alpha)),
+                   0 0 var(--tb-meta-glow-r2) rgba(var(--tb-color-rgb), calc(var(--tb-meta-glow-alpha) * 0.55)) !important;
+    }
+
+    /* 艺术家容器：绑定艺术家字号、粗细、颜色与光晕，省略号严格跟随艺术家 */
+    #tb-artist-vp.static-ellipsis #tb-artist-track {
+      font-size: var(--tb-artist-size) !important;
+      font-weight: var(--tb-artist-weight) !important;
+      line-height: 1.22 !important;
+      color: rgba(var(--tb-base-rgb), 0.70) !important;
+      text-shadow: 0 0 var(--tb-meta-glow-r1) rgba(var(--tb-color-rgb), calc(var(--tb-meta-glow-alpha) * 0.75)),
+                   0 0 var(--tb-meta-glow-r2) rgba(var(--tb-color-rgb), calc(var(--tb-meta-glow-alpha) * 0.4)) !important;
+    }
+
+    /* 内层 span 保持为纯 inline 且不设置 overflow，让文字自然溢出触发 track 的省略号 */
+    .tb-meta-vp.static-ellipsis .tb-title-span,
+    .tb-meta-vp.static-ellipsis .tb-artist-span {
+      display: inline !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      white-space: nowrap !important;
+      max-width: none !important;
+      font-size: inherit !important;
+      font-weight: inherit !important;
+      letter-spacing: var(--tb-title-ls) !important;
+      color: inherit !important;
+      line-height: inherit !important;
+    }
+
+    .tb-title-span {
+      font-size: var(--tb-title-size);
+      font-weight: var(--tb-title-weight);
+      color: rgba(var(--tb-base-rgb), 0.96);
+      line-height: 1.22;
+      text-shadow: 0 0 var(--tb-meta-glow-r1) rgba(var(--tb-color-rgb), var(--tb-meta-glow-alpha)),
+                   0 0 var(--tb-meta-glow-r2) rgba(var(--tb-color-rgb), calc(var(--tb-meta-glow-alpha) * 0.55));
+    }
+    .tb-artist-span {
+      font-size: var(--tb-artist-size);
+      letter-spacing: var(--tb-artist-ls) !important;
+      font-weight: var(--tb-artist-weight);
+      color: rgba(var(--tb-base-rgb), 0.70);
+      line-height: 1.22;
+      text-shadow: 0 0 var(--tb-meta-glow-r1) rgba(var(--tb-color-rgb), calc(var(--tb-meta-glow-alpha) * 0.75)),
+                   0 0 var(--tb-meta-glow-r2) rgba(var(--tb-color-rgb), calc(var(--tb-meta-glow-alpha) * 0.4));
+    }
+
+    /* 3. 迷你播放控制栏（支持独立调节背景与图标的边距 -24px ~ 16px） */
+    #tb-controls-wrap {
+      display: flex; align-items: center; gap: 0px; flex-shrink: 0;
+      pointer-events: auto;
+    }
+    .tb-ctrl-btn:not(.hidden):not(.squash-hidden) ~ .tb-ctrl-btn:not(.hidden):not(.squash-hidden) {
+      margin-left: var(--tb-ctrl-gap, 3px);
+    }
+    .tb-ctrl-btn {
+      position: relative;
+      width: var(--tb-ctrl-size);
+      height: var(--tb-ctrl-size);
+      aspect-ratio: 1 / 1; flex-shrink: 0;
+      border-radius: var(--tb-ctrl-radius); border: none;
+      background: transparent !important;
+      color: rgba(var(--tb-base-rgb), 0.88);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; overflow: visible;
+      transition: transform 0.22s var(--tb-spring), color 0.16s ease;
+    }
+    .tb-ctrl-btn::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: max(0px, calc(100% + var(--tb-ctrl-bg-pad, 0px) * 2));
+      height: max(0px, calc(100% + var(--tb-ctrl-bg-pad, 0px) * 2));
+      border-radius: var(--tb-ctrl-radius);
+      background: transparent;
+      transition: background 0.16s ease, box-shadow 0.16s ease;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .tb-ctrl-btn > svg,
+    .tb-ctrl-btn > .tb-icon-stage {
+      position: relative;
+      z-index: 1;
+    }
+    .tb-ctrl-btn > svg { width: 54%; height: 54%; }
+    .tb-ctrl-btn:hover,
+    .tb-ctrl-btn.native-hover {
+      color: rgba(var(--tb-base-rgb), 1);
+      transform: scale(1.12);
+    }
+    .tb-ctrl-btn:hover::before,
+    .tb-ctrl-btn.native-hover::before {
+      background: rgba(var(--tb-base-rgb), 0.32) !important;
+      box-shadow: 0 0 10px rgba(var(--tb-base-rgb), 0.25) !important;
+    }
+    .tb-ctrl-btn:active { transform: scale(0.88); }
+
+    .tb-icon-stage {
+      position: relative; width: 56%; height: 56%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .tb-icon-stage svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      transition: transform 0.3s var(--tb-spring), opacity 0.22s ease, filter 0.22s ease;
+    }
+    .tb-icon-stage svg.icon-hidden { opacity: 0; transform: scale(0.4) rotate(-25deg); filter: blur(3px); pointer-events: none; }
+    .tb-icon-stage svg.icon-visible { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0px); }
+
+    @keyframes nudgePrev { 0% { transform: translateX(0) scale(1); } 35% { transform: translateX(-5px) scale(0.85); } 70% { transform: translateX(2px) scale(1.08); } 100% { transform: translateX(0) scale(1); } }
+    @keyframes nudgeNext { 0% { transform: translateX(0) scale(1); } 35% { transform: translateX(5px) scale(0.85); } 70% { transform: translateX(-2px) scale(1.08); } 100% { transform: translateX(0) scale(1); } }
+    @keyframes pulsePlayBtn { 0% { transform: scale(1); } 40% { transform: scale(0.82); } 80% { transform: scale(1.12); } 100% { transform: scale(1); } }
+    @keyframes flipShuffle { 0% { transform: rotateY(0deg) scale(1); } 50% { transform: rotateY(180deg) scale(1.22); } 100% { transform: rotateY(360deg) scale(1); } }
+    @keyframes spinRepeat { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.18); } 100% { transform: rotate(360deg) scale(1); } }
+    .anim-prev svg { animation: nudgePrev 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-next svg { animation: nudgeNext 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-play-pop { animation: pulsePlayBtn 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-shuffle svg { animation: flipShuffle 0.52s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-repeat svg { animation: spinRepeat 0.48s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    /* 4. 音频频谱 */
+    #tb-spec-wrap {
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; height: 24px;
+    }
+    #tb-spec-canvas { display: block; height: 24px; }
+
+    /* 5. 歌词与翻译区域 */
+    #tb-lyrics-box {
+      flex: 1 1 0%; min-width: 0; height: 100%;
+      display: flex; flex-direction: column; justify-content: center;
+      overflow: visible;
+    }
+    #tb-stage.align-right .tb-viewport { justify-content: flex-end; }
+    #tb-stage.align-left .tb-viewport { justify-content: flex-start; }
+
+    #tb-row-1 {
+      width: 100%; display: flex; align-items: baseline;
+      position: relative; overflow: visible;
+    }
+
+    .tb-viewport {
+      width: calc(100% + 56px);
+      margin-left: -28px; margin-right: -28px;
+      padding: 8px 28px; margin-top: -8px; margin-bottom: -8px;
+      overflow: visible;
+      display: flex; align-items: baseline; position: relative;
+    }
+    .tb-viewport.is-overflowing {
+      justify-content: flex-start !important;
+      overflow-x: clip !important;
+      overflow-y: visible !important;
+    }
+
+    #tb-row-1.split-73-active {
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #tb-row-1.split-73-active #vp-tb-1 {
+      flex: 0 1 auto;
+      max-width: 70%;
+      width: fit-content;
+      min-width: 0;
+      margin-left: 0;
+      margin-right: 0;
+      padding-left: 6px;
+      padding-right: 6px;
+      justify-content: flex-start !important;
+      overflow-x: clip !important;
+      overflow-y: visible !important;
+    }
+    #tb-row-1.split-73-active #vp-tb-1-trans {
+      display: flex !important;
+      flex: 1 1 0%;
+      width: auto;
+      min-width: 0;
+      margin-left: 0;
+      margin-right: 0;
+      padding-left: 6px;
+      padding-right: 6px;
+      justify-content: flex-start !important;
+      overflow-x: clip !important;
+      overflow-y: visible !important;
+    }
+    #tb-row-1.split-73-active .tb-inline-trans {
+      display: none !important;
+    }
+
+    #tb-line-1 {
+      position: relative; width: max-content; flex-shrink: 0;
+      letter-spacing: var(--tb-line1-ls) !important; font-weight: var(--tb-font-weight) !important;
+      font-size: var(--tb-font-size); font-weight: var(--tb-font-weight);
+      line-height: 1.22; color: rgba(var(--tb-color-rgb), 0.96);
+      white-space: nowrap; display: inline-flex; align-items: baseline;
+      overflow: visible !important; will-change: transform;
+    }
+    #tb-line-1-trans {
+      position: relative; width: max-content; flex-shrink: 0;
+      font-size: calc(var(--tb-font-size) * 0.86); font-weight: 500;
+      line-height: 1.22; color: rgba(var(--tb-color-rgb), 0.72);
+      white-space: nowrap; display: inline-flex; align-items: baseline;
+      overflow: visible !important; will-change: transform;
+      padding-right: 6px;
+    }
+    #tb-line-2 {
+      position: relative; width: max-content; flex-shrink: 0;
+      letter-spacing: var(--tb-line2-ls) !important; font-weight: var(--tb-sec-weight) !important;
+      font-size: var(--tb-sec-size); font-weight: 500;
+      line-height: 1.18; color: rgba(var(--tb-color-rgb), 0.68);
+      margin-top: var(--tb-line-gap); white-space: nowrap;
+      overflow: visible !important; will-change: transform;
+    }
+
+    .tb-inline-trans {
+      display: inline-block;
+      margin-left: calc(6px + var(--tb-line-gap));
+      font-size: 0.86em; font-weight: 500;
+      color: rgba(var(--tb-color-rgb), 0.68); white-space: pre;
+    }
+
+    .tb-word {
+      position: relative; display: inline-block; white-space: pre;
+      overflow: visible !important;
+      --p1: 0%; --p2: 0%;
+    }
+    .tb-word-glow {
+      position: absolute; inset: -24px; padding: 24px; pointer-events: none; white-space: pre; color: transparent;
+      overflow: visible !important;
+      text-shadow: 0 0 var(--tb-glow-r1) rgba(var(--tb-color-rgb), var(--glow-alpha, 0)),
+                   0 0 var(--tb-glow-r2) rgba(var(--tb-color-rgb), calc(var(--glow-alpha, 0) * 0.55));
+    }
+    .tb-word-base {
+      position: relative; display: inline-block; white-space: pre;
+      color: rgba(var(--tb-color-rgb), 0.48);
+    }
+    .tb-word-fill {
+      position: absolute; inset: 0; pointer-events: none; white-space: pre;
+      color: rgba(var(--tb-color-rgb), 1);
+      mask-image: linear-gradient(90deg, #000 var(--p1), transparent var(--p2));
+      -webkit-mask-image: linear-gradient(90deg, #000 var(--p1), transparent var(--p2));
+    }
+
+    @keyframes tbSwitchUD {
+      0% { opacity: 0; filter: blur(3px); transform: translate3d(0, 8px, 0); }
+      100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0); }
+    }
+    @keyframes tbSwitchLR {
+      0% { opacity: 0; filter: blur(3px); transform: translate3d(14px, 0, 0); }
+      100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0); }
+    }
+    .anim-tb-ud { animation: tbSwitchUD var(--tb-switch-dur) var(--tb-spring); }
+    .anim-tb-lr { animation: tbSwitchLR var(--tb-switch-dur) var(--tb-spring); }
+    .hidden { display: none !important; }
+  
+    /* ================= 开发者调试：全维度界面界限展示 ================= */
+    body.debug-wireframe #tb-container { outline: 2px dashed #60cdff !important; outline-offset: -2px; }
+    body.debug-wireframe #tb-lyric-stage { outline: 1.5px dashed rgba(244, 114, 182, 0.8) !important; }
+    body.debug-wireframe .tb-line { outline: 1px dotted rgba(244, 114, 182, 0.6) !important; }
+    body.debug-wireframe #tb-meta-stage { outline: 1.5px dashed #fbbf24 !important; }
+    body.debug-wireframe #tb-meta-box { outline: 1px dotted rgba(245, 158, 11, 0.7) !important; }
+    body.debug-wireframe #tb-spectrum-canvas { outline: 1.5px dashed #10b981 !important; }
+    body.debug-wireframe #tb-ctrls-stage { outline: 1.5px dashed #a855f7 !important; }
+    body.debug-wireframe .tb-btn { outline: 1px dashed rgba(168, 85, 247, 0.7) !important; }
+
+/* 任务栏元素自适应平滑非线性补齐过渡动画 (0.16, 1, 0.3, 1) */
+    #tb-dock-box > *,
+    #tb-meta-wrap,
+    #tb-meta-wrap > *,
+    #tb-controls-wrap,
+    #tb-controls-wrap > *,
+    #tb-lyrics-box,
+    .tb-squashable {
+      transition: max-width 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  width 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                  margin 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  padding 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.32s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+    .squash-hidden {
+      max-width: 0px !important;
+      min-width: 0px !important;
+      width: 0px !important;
+      flex: 0 0 0px !important;
+      flex-basis: 0px !important;
+      opacity: 0 !important;
+      margin-left: 0px !important;
+      margin-right: 0px !important;
+      padding-left: 0px !important;
+      padding-right: 0px !important;
+      border-width: 0px !important;
+      pointer-events: none !important;
+      overflow: hidden !important;
+      transform: scale(0.85) !important;
+    }
+    .tb-meta-vp.squash-hidden {
+      height: 0px !important;
+      margin-top: 0px !important;
+      margin-bottom: 0px !important;
+      padding-top: 0px !important;
+      padding-bottom: 0px !important;
+    }
+</style>
+</head>
+<body class="color-mode-white">
+  <div id="tb-stage" class="align-right">
+    <div id="tb-dock-box">
+      <!-- 1. 曲绘 -->
+      <!-- 1. 曲绘 -->
+      <div id="tb-cover-wrap" class="hidden">
+        <img id="tb-cover-img" src="" alt="Cover" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+      </div>
+
+      <!-- 2. 歌名与作者 -->
+      <div id="tb-meta-wrap" class="hidden">
+        <div id="tb-title-vp" class="tb-meta-vp fancy-cutoff">
+          <div id="tb-title-track" class="tb-meta-track">
+            <span id="tb-title-span" class="tb-title-span">Aura Prism</span>
+          </div>
+        </div>
+        <div id="tb-artist-vp" class="tb-meta-vp fancy-cutoff">
+          <div id="tb-artist-track" class="tb-meta-track">
+            <span id="tb-artist-span" class="tb-artist-span">等待音乐播放...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 控件 -->
+      <div id="tb-controls-wrap" class="hidden">
+        <button id="tb-btn-prev" type="button" class="tb-ctrl-btn" title="上一首">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2.2v12H6zm3.8 6l8.7 6V6z"/></svg>
+        </button>
+        <button id="tb-btn-toggle" type="button" class="tb-ctrl-btn" title="播放 / 暂停">
+          <div class="tb-icon-stage">
+            <svg id="tb-icon-play" class="icon-visible" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.55.83l11-6.86a1 1 0 0 0 0-1.66l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>
+            <svg id="tb-icon-pause" class="icon-hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.4"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4"/></svg>
+          </div>
+        </button>
+        <button id="tb-btn-next" type="button" class="tb-ctrl-btn" title="下一首">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 18l8.7-6-8.7-6v12zM15.8 6v12H18V6h-2.2z"/></svg>
+        </button>
+        <button id="tb-btn-repeat" type="button" class="tb-ctrl-btn" title="切换播放顺序">
+          <svg id="tb-icon-repeat-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"></polyline><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><polyline points="7 22 3 18 7 14"></polyline><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>
+          <svg id="tb-icon-repeat-one" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"></polyline><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><polyline points="7 22 3 18 7 14"></polyline><path d="M21 13v2a3 3 0 0 1-3 3H3"></path><path d="M11 10h1.5v4.5" stroke-width="2.3"></path></svg>
+          <svg id="tb-icon-repeat-shuffle" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+          <svg id="tb-icon-repeat-seq" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="8" x2="17" y2="8"></line><polyline points="14 5 18 8 14 11"></polyline><line x1="4" y1="16" x2="20" y2="16"></line><polyline points="17 13 21 16 17 19"></polyline></svg>
+        </button>
+      </div>
+
+      <!-- 4. 频谱 -->
+      <div id="tb-spec-wrap" class="hidden">
+        <canvas id="tb-spec-canvas" width="60" height="24"></canvas>
+      </div>
+
+      <!-- 5. 歌词与翻译 -->
+      <div id="tb-lyrics-box">
+        <div id="tb-row-1">
+          <div id="vp-tb-1" class="tb-viewport"><div id="tb-line-1">Aura Prism</div></div>
+          <div id="vp-tb-1-trans" class="tb-viewport hidden"><div id="tb-line-1-trans"></div></div>
+        </div>
+        <div id="vp-tb-2" class="tb-viewport"><div id="tb-line-2">等待音乐播放...</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let DEFAULT_COVER_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="thefenTrueBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#132038"/><stop offset="100%" stop-color="#0a111f"/></linearGradient><linearGradient id="thefenTrueNote" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#67d4ff"/><stop offset="100%" stop-color="#2ea8f6"/></linearGradient></defs><rect width="128" height="128" rx="28" fill="url(#thefenTrueBg)"/><path d="M88 28v48c0 10.5-9 19-20 19s-20-8.5-20-19 9-19 20-19c4 0 7.7 1.1 10.8 3V43L48 51v35c0 10.5-9 19-20 19S8 96.5 8 86s9-19 20-19c4 0 7.7 1.1 10.8 3V36l49.2-12v4z" transform="translate(6, 0)" fill="url(#thefenTrueNote)"/></svg>`
+    );
+
+    // 探测 thefen_assets/default_cover.png 替换默认曲绘
+    (function initCustomTaskbarDefaultCover() {
+      const applyCover = (url) => {
+        if (!url) return;
+        DEFAULT_COVER_SVG = url;
+        if (!state.rawCover || state.rawCover.startsWith("data:image/svg")) {
+          state.rawCover = url;
+          applyCoverWithQuality(url);
+        }
+      };
+      window.addEventListener("pywebviewready", async () => {
+        const b64 = await getHostApi()?.get_custom_default_cover?.();
+        if (b64) applyCover(b64);
+      });
+      const p1 = new Image();
+      p1.onload = () => applyCover("thefen_assets/default_cover.png");
+      p1.onerror = () => {
+        const p2 = new Image();
+        p2.onload = () => applyCover("default_cover.png");
+        p2.src = "default_cover.png";
+      };
+      p1.src = "thefen_assets/default_cover.png";
+    })();
+
+    const stageEl = document.getElementById("tb-stage");
+    const coverWrapEl = document.getElementById("tb-cover-wrap");
+    const coverImgEl = document.getElementById("tb-cover-img");
+    coverImgEl?.addEventListener("load", () => {
+      extractCoverDominantRgb(coverImgEl);
+    });
+    const metaWrapEl = document.getElementById("tb-meta-wrap");
+    const controlsWrapEl = document.getElementById("tb-controls-wrap");
+    const specWrapEl = document.getElementById("tb-spec-wrap");
+    const specCanvas = document.getElementById("tb-spec-canvas");
+    const specCtx = specCanvas.getContext("2d");
+
+    const row1El = document.getElementById("tb-row-1");
+    const vp1El = document.getElementById("vp-tb-1");
+    const vp1TransEl = document.getElementById("vp-tb-1-trans");
+    const vp2El = document.getElementById("vp-tb-2");
+    const line1El = document.getElementById("tb-line-1");
+    const line1TransEl = document.getElementById("tb-line-1-trans");
+    const line2El = document.getElementById("tb-line-2");
+
+    // 优先加载 thefen_assets 文件夹下的用户自定义默认曲绘 default_cover.png
+    let DEFAULT_COVER_SRC = "thefen_assets/default_cover.png";
+    const testDefaultImg = new Image();
+    testDefaultImg.onload = () => {
+      DEFAULT_COVER_SRC = "thefen_assets/default_cover.png";
+      if (!state.rawCover || state.rawCover.startsWith("data:image/svg")) {
+        state.rawCover = DEFAULT_COVER_SRC;
+        coverImgEl.src = DEFAULT_COVER_SRC;
+      }
+    };
+    testDefaultImg.onerror = () => {
+      // 备用：根目录下查找
+      const testFallback = new Image();
+      testFallback.onload = () => {
+        DEFAULT_COVER_SRC = "default_cover.png";
+        if (!state.rawCover || state.rawCover.startsWith("data:image/svg")) {
+          state.rawCover = DEFAULT_COVER_SRC;
+          coverImgEl.src = DEFAULT_COVER_SRC;
+        }
+      };
+      testFallback.onerror = () => {
+        DEFAULT_COVER_SRC = DEFAULT_COVER_SVG;
+      };
+      testFallback.src = "default_cover.png";
+    };
+    testDefaultImg.src = "thefen_assets/default_cover.png";
+    coverImgEl.src = DEFAULT_COVER_SRC;
+
+    window.setNativeHoverTarget = (targetId) => {
+      document.querySelectorAll(".native-hover").forEach(el => el.classList.remove("native-hover"));
+      if (targetId) document.getElementById(targetId)?.classList.add("native-hover");
+    };
+
+    window.triggerNativeButtonClick = (btnId) => {
+      const btn = document.getElementById(btnId);
+      if (btn) btn.click();
+    };
+
+    let tbSettings = {
+      tbEnabled: true,
+      tbMonitorId: "PRIMARY",
+      tbPos: "right",
+      tbWidthMode: "dynamic",
+      tbMaxWidth: 440,
+      tbLeftMargin: 16,
+      tbRightMargin: 16,
+      tbLineMode: "double",
+      tbInlineTrans: false,
+      tbInlineTrans: false,
+      tbSecInlineTrans: true,
+      tbInlineOverflowMode: "split",
+      tbFontSize: 16,
+      tbSecFontSize: 12,
+      tbFontWeight: 600,
+      tbLineGap: 2,
+      tbColorMode: "white",
+      tbCustomColor: "#60cdff",
+      tbSwitchDir: "ud",
+      tbFancySwitch: true,
+      tbAnimSpeed: 100,
+      tbSpringBounce: 30,
+      tbFancyCutoff: true,
+      tbGlowSize: 80,
+
+      // 曲绘与歌名作者配置项
+      tbShowCover: false,
+      tbCoverStrokeEnabled: false,
+      tbCoverStrokeWidth: 2,
+      tbCoverStrokeColorMode: "theme",
+      tbCoverSmartInvert: true,
+      tbCtrlGap: 3,
+      tbCoverSize: 26,
+      tbCoverQuality: 100,
+      tbShowMeta: false,
+      tbShowArtist: true,
+      tbMetaMultiline: true,
+      tbMetaOverflowMode: "split",
+      tbMetaGap: 4,
+      tbMetaMaxWidth: 135,
+      tbTitleSize: 13,
+      tbArtistSize: 11,
+      tbTitleWeight: 700,
+      tbArtistWeight: 500,
+      tbTitleMarqueeEnabled: true,
+      tbTitleMarqueeSpeed: 24,
+      tbArtistMarqueeEnabled: true,
+      tbArtistMarqueeSpeed: 24,
+      tbMetaFancyCutoff: true,
+      tbMetaGlowSize: 60,
+      tbMetaFancySwitch: true,
+      tbMetaSwitchDir: "ud",
+
+      // 控件配置项
+      tbShowControls: false,
+      tbCtrlSize: 26,
+      tbShowBtnPrev: true,
+      tbShowBtnToggle: true,
+      tbShowBtnNext: true,
+      tbShowBtnRepeat: true,
+      tbCtrlBgShape: "circle",
+
+      // 频谱配置项（含 Windhawk 参数与平滑频谱）
+      tbShowVisualizer: false,
+      tbSpecMode: "stereo",
+      tbSpecAnchor: "center",
+      tbSpecSensitivity: 150,
+      tbSpecSmooth: true,
+      tbSpecCount: 16,
+      tbSpecWidth: 3,
+      tbSpecGap: 2,
+      tbSpecRadius: true,
+      tbSpecColorMode: "theme",
+      tbSpecAutoInvert: true,
+      filterPseudoInstrumentalLyrics: true,
+
+      playOrderMode: "repeat-all",
+      debugSimCenterEnabled: false,
+      debugSimCenterWidth: 0
+    };
+
+    let state = {
+      title: "Aura Prism",
+      artist: "等待音乐播放...",
+      rawCover: DEFAULT_COVER_SVG,
+      isPlaying: false,
+      positionMs: 0,
+      basePerfNow: performance.now(),
+      lines: [],
+      activeLineIdx: -1,
+      lyricOffsetMs: 0,
+      themeRgb: "96, 205, 255",
+      isTaskbarLight: false
+    };
+
+    let wordSpans = [];
+    let naturalMainWordsW = 120;
+    let naturalInlineTransW = 0;
+    let currentHasInlineTrans = false;
+
+    let currentShiftX1 = 0, targetShiftX1 = 0;
+    let currentShiftX1Trans = 0, targetShiftX1Trans = 0;
+    let currentShiftX2 = 0, targetShiftX2 = 0;
+    let titleMarqueeOffset = 0, artistMarqueeOffset = 0;
+    let backendAllocatedCssW = 440;
+    let lastBackendReport = null;
+    let lastLoopPerf = performance.now();
+    let ws = null;
+
+    const specValues = new Float32Array(40);
+    const specPhases = new Float32Array(40);
+    for (let i = 0; i < 40; i++) specPhases[i] = i * 0.62 + Math.random() * 1.4;
+
+    function getHostApi() {
+      try { return window.pywebview && window.pywebview.api ? window.pywebview.api : null; } catch (e) { return null; }
+    }
+
+const offscreenCanvas = document.createElement("canvas");
+    offscreenCanvas.width = 16;
+    offscreenCanvas.height = 16;
+    const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
+
+    function extractCoverDominantRgb(imgEl) {
+      if (!imgEl || !imgEl.complete || !imgEl.naturalWidth) return;
+      try {
+        offscreenCtx.clearRect(0, 0, 16, 16);
+        offscreenCtx.drawImage(imgEl, 0, 0, 16, 16);
+        const imgData = offscreenCtx.getImageData(0, 0, 16, 16).data;
+        let rSum = 0, gSum = 0, bSum = 0, count = 0;
+        let bestR = 96, bestG = 205, bestB = 255, maxSat = -1;
+
+        for (let i = 0; i < imgData.length; i += 4) {
+          const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2], a = imgData[i + 3];
+          if (a < 128) continue;
+          const max = Math.max(r, g, b), min = Math.min(r, g, b);
+          const lum = (max + min) / 2;
+          const sat = max === 0 ? 0 : (max - min) / max;
+          if (lum > 20 && lum < 240) {
+            if (sat > maxSat) {
+              maxSat = sat;
+              bestR = r; bestG = g; bestB = b;
+            }
+            rSum += r; gSum += g; bSum += b; count++;
+          }
+        }
+        if (maxSat > 0.15) {
+          state.coverThemeRgb = `${bestR}, ${bestG}, ${bestB}`;
+          state.themeRgb = `${bestR}, ${bestG}, ${bestB}`;
+        } else if (count > 0) {
+          const rgb = `${Math.round(rSum / count)}, ${Math.round(gSum / count)}, ${Math.round(bSum / count)}`;
+          state.coverThemeRgb = rgb;
+          state.themeRgb = rgb;
+        }
+        applyTaskbarSettings(false);
+      } catch (e) {}
+    }
+
+function hexToRgbString(hex) {
+      const clean = (hex || "#60cdff").replace("#", "").trim();
+      if (clean.length !== 6) return "255, 255, 255";
+      const num = parseInt(clean, 16);
+      return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
+    }
+
+    function applyCoverWithQuality(srcUrl) {
+      if (!srcUrl) return;
+      const q = Math.max(10, Math.min(100, Number(tbSettings.tbCoverQuality ?? 100)));
+      if (q >= 98 || srcUrl.startsWith("data:image/svg")) {
+        coverImgEl.src = srcUrl;
+        return;
+      }
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const baseSz = Math.max(8, Number(tbSettings.tbCoverSize || 26)) * 2;
+          const targetPx = Math.max(6, Math.round(baseSz * (q / 100)));
+          const c = document.createElement("canvas");
+          c.width = targetPx;
+          c.height = targetPx;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, targetPx, targetPx);
+          coverImgEl.src = c.toDataURL("image/jpeg", Math.max(0.2, q / 100));
+        } catch (e) {
+          coverImgEl.src = srcUrl;
+        }
+      };
+      img.onerror = () => { coverImgEl.src = srcUrl; };
+      img.src = srcUrl;
+    }
+
+    function triggerButtonAnim(btnEl, animClass) {
+      if (!btnEl) return;
+      btnEl.classList.remove("anim-prev", "anim-next", "anim-play-pop", "anim-shuffle", "anim-repeat");
+      if (btnEl.__animTimer) { clearTimeout(btnEl.__animTimer); btnEl.__animTimer = null; }
+      void btnEl.offsetWidth;
+      btnEl.classList.add(animClass);
+      const cleanup = () => {
+        btnEl.classList.remove(animClass);
+        if (btnEl.__animTimer) { clearTimeout(btnEl.__animTimer); btnEl.__animTimer = null; }
+      };
+      btnEl.addEventListener("animationend", cleanup, { once: true });
+      btnEl.__animTimer = setTimeout(cleanup, 650);
+    }
+
+    function applyPlayPauseUI(isPlaying) {
+      const changed = state.isPlaying !== isPlaying;
+      state.isPlaying = isPlaying;
+      const playSvg = document.getElementById("tb-icon-play");
+      const pauseSvg = document.getElementById("tb-icon-pause");
+      if (playSvg && pauseSvg) {
+        playSvg.setAttribute("class", isPlaying ? "icon-hidden" : "icon-visible");
+        pauseSvg.setAttribute("class", isPlaying ? "icon-visible" : "icon-hidden");
+      }
+      if (changed) triggerButtonAnim(document.getElementById("tb-btn-toggle"), "anim-play-pop");
+    }
+
+    function updateRepeatIconUI() {
+      const all = document.getElementById("tb-icon-repeat-all");
+      const one = document.getElementById("tb-icon-repeat-one");
+      const shuf = document.getElementById("tb-icon-repeat-shuffle");
+      const seq = document.getElementById("tb-icon-repeat-seq");
+      all?.classList.add("hidden");
+      one?.classList.add("hidden");
+      shuf?.classList.add("hidden");
+      seq?.classList.add("hidden");
+      if (tbSettings.playOrderMode === "shuffle") shuf?.classList.remove("hidden");
+      else if (tbSettings.playOrderMode === "repeat-one") one?.classList.remove("hidden");
+      else if (tbSettings.playOrderMode === "sequential") seq?.classList.remove("hidden");
+      else all?.classList.remove("hidden");
+
+      const btnRepeat = document.getElementById("tb-btn-repeat");
+      if (btnRepeat) {
+        if (state.active && state.canChangeMode === false) {
+          btnRepeat.style.pointerEvents = "none";
+          btnRepeat.style.opacity = "0.38";
+          btnRepeat.title = "当前音乐软件未向系统开放播放顺序控制";
+        } else {
+          btnRepeat.style.pointerEvents = "auto";
+          btnRepeat.style.opacity = "1";
+          btnRepeat.title = "切换播放顺序";
+        }
+      }
+    }
+
+    // 歌名与作者滚动构建（支持「分别滚动」与「全部一起滚动」两种模式）
+    function setupFallbackMarqueeTrack(vp, lineEl) {
+      if (!lineEl) return;
+      lineEl.querySelectorAll(".tb-fallback-clone, .tb-fallback-gap").forEach(n => n.remove());
+      lineEl.classList.remove("is-looping");
+      lineEl.style.transform = "translate3d(0,0,0)";
+      lineEl._fallbackOffset = 0;
+
+      requestAnimationFrame(() => {
+        const contentW = lineEl.scrollWidth;
+        const availW = vp.clientWidth;
+        if (contentW > availW + 2 && availW > 14) {
+          const origNodes = Array.from(lineEl.childNodes).map(n => n.cloneNode(true));
+          origNodes.forEach(n => {
+            if (n.nodeType === 1) {
+              n.removeAttribute("id");
+              n.classList.add("tb-fallback-clone");
+            }
+          });
+          const gap = document.createElement("span");
+          gap.className = "tb-fallback-gap";
+          gap.style.display = "inline-block";
+          gap.style.width = "36px";
+          lineEl.appendChild(gap);
+          origNodes.forEach(n => lineEl.appendChild(n));
+          lineEl.dataset.unitWidth = String(contentW + 36);
+          lineEl.classList.add("is-looping");
+        } else {
+          lineEl.style.transform = "translate3d(0,0,0)";
+        }
+      });
+    }
+
+    function setupFallbackMarquee() {
+      setupFallbackMarqueeTrack(vp1El, line1El);
+      if (!vp2El.classList.contains("hidden")) {
+        setupFallbackMarqueeTrack(vp2El, line2El);
+      }
+    }
+
+    let _inRefreshMetaLayout = false;
+    let _postLayoutStabilizeTimer = null;
+
+    function setupSingleMarqueeTrack(vp, track, enabled, explicitAvailW = 0) {
+      if (!vp || !track) return;
+      vp.dataset.marqueeEnabled = enabled ? "1" : "0";
+      track.querySelectorAll(".tb-meta-clone, .tb-meta-gap").forEach(n => n.remove());
+      track.classList.remove("is-looping");
+      vp.classList.remove("is-scrolling");
+
+      if (!enabled) {
+        track.style.transform = "none";
+        vp.classList.remove("fancy-cutoff");
+        vp.classList.add("static-ellipsis");
+        return;
+      }
+
+      vp.classList.remove("static-ellipsis");
+      vp.classList.toggle("fancy-cutoff", Boolean(tbSettings.tbMetaFancyCutoff));
+      track.style.transform = "translate3d(0,0,0)";
+
+      requestAnimationFrame(() => {
+        if (vp.classList.contains("hidden") || vp.classList.contains("squash-hidden")) {
+          return;
+        }
+        const contentW = track.scrollWidth;
+        const styledW = parseFloat(vp.style.width || "0");
+        const availW = explicitAvailW > 0
+          ? explicitAvailW
+          : (styledW > 0 ? styledW : vp.clientWidth);
+        if (contentW > availW + 2 && availW > 14) {
+          const origNodes = Array.from(track.childNodes).map(n => n.cloneNode(true));
+          origNodes.forEach(n => {
+            if (n.nodeType === 1) {
+              n.removeAttribute("id");
+              n.classList.add("tb-meta-clone");
+            }
+          });
+          const gap = document.createElement("span");
+          gap.className = "tb-meta-gap";
+          track.appendChild(gap);
+          origNodes.forEach(n => track.appendChild(n));
+          track.dataset.unitWidth = String(contentW + 28);
+          track.classList.add("is-looping");
+          vp.classList.add("is-scrolling");
+        }
+      });
+    }
+
+    function recheckMetaMarqueeNow(useDomClientWidth = false) {
+      if (!tbSettings.tbShowMeta || !metaWrapEl || metaWrapEl.classList.contains("hidden") || metaWrapEl.classList.contains("squash-hidden")) {
+        return;
+      }
+      const titleVp = document.getElementById("tb-title-vp");
+      const titleTrack = document.getElementById("tb-title-track");
+      const artistVp = document.getElementById("tb-artist-vp");
+      const artistTrack = document.getElementById("tb-artist-track");
+      if (titleVp && titleTrack && !titleVp.classList.contains("hidden") && !titleVp.classList.contains("squash-hidden")) {
+        const en = titleVp.dataset.marqueeEnabled === "1";
+        setupSingleMarqueeTrack(titleVp, titleTrack, en, useDomClientWidth ? (titleVp.clientWidth || 0) : 0);
+      }
+      if (artistVp && artistTrack && !artistVp.classList.contains("hidden") && !artistVp.classList.contains("squash-hidden")) {
+        const en = artistVp.dataset.marqueeEnabled === "1";
+        setupSingleMarqueeTrack(artistVp, artistTrack, en, useDomClientWidth ? (artistVp.clientWidth || 0) : 0);
+      }
+    }
+
+    function schedulePostLayoutStabilize() {
+      if (_postLayoutStabilizeTimer) clearTimeout(_postLayoutStabilizeTimer);
+      _postLayoutStabilizeTimer = setTimeout(() => {
+        _postLayoutStabilizeTimer = null;
+        recheckMetaMarqueeNow(true);
+        if (typeof evaluateSplit73ModeAndMasks === "function") evaluateSplit73ModeAndMasks();
+        if (typeof reportHitZonesToBackend === "function") reportHitZonesToBackend();
+      }, 350);
+    }
+
+    function refreshMetaDisplay(animateSwitch = false) {
+      if (!tbSettings.tbShowMeta) {
+        metaWrapEl.classList.add("hidden");
+        return;
+      }
+      metaWrapEl.classList.remove("hidden");
+
+      const showArtist = Boolean(tbSettings.tbShowArtist && state.artist);
+      const multiline = Boolean(tbSettings.tbMetaMultiline);
+      const overflowMode = tbSettings.tbMetaOverflowMode || "split";
+      const fixedMetaW = Math.max(40, Number(tbSettings.tbMetaMaxWidth || 135));
+      const gapPx = Number(tbSettings.tbMetaGap ?? 4);
+
+      const titleVp = document.getElementById("tb-title-vp");
+      const titleTrack = document.getElementById("tb-title-track");
+      const artistVp = document.getElementById("tb-artist-vp");
+      const artistTrack = document.getElementById("tb-artist-track");
+
+      titleMarqueeOffset = 0;
+      artistMarqueeOffset = 0;
+
+      delete titleVp.dataset.squashWidthApplied;
+      delete metaWrapEl.dataset.combinedFullMode;
+      titleVp.style.removeProperty("width");
+      titleVp.style.removeProperty("max-width");
+      titleVp.style.removeProperty("flex");
+      artistVp.style.removeProperty("width");
+      artistVp.style.removeProperty("max-width");
+      artistVp.style.removeProperty("flex");
+      metaWrapEl.classList.toggle("single-line-meta", !multiline);
+      metaWrapEl.classList.remove("split-meta-active");
+
+      const applyMetaWrapWidth = (wPx) => {
+        metaWrapEl.style.setProperty("width", `${wPx}px`, "important");
+        metaWrapEl.style.setProperty("min-width", `${wPx}px`, "important");
+        metaWrapEl.style.setProperty("max-width", `${wPx}px`, "important");
+        metaWrapEl.style.setProperty("flex", `0 0 ${wPx}px`, "important");
+      };
+
+      if (!multiline && showArtist) {
+        applyMetaWrapWidth(fixedMetaW);
+        titleVp.classList.remove("static-ellipsis", "is-scrolling");
+        artistVp.classList.remove("hidden", "static-ellipsis", "is-scrolling");
+        titleTrack.innerHTML = `<span id="tb-title-span" class="tb-title-span"></span>`;
+        titleTrack.querySelector(".tb-title-span").textContent = state.title || "";
+        artistTrack.innerHTML = `<span id="tb-artist-span" class="tb-artist-span"></span>`;
+        artistTrack.querySelector(".tb-artist-span").textContent = state.artist || "";
+
+        const natTitleW = Math.ceil(titleTrack.scrollWidth || 0);
+        const natArtistW = Math.ceil(artistTrack.scrollWidth || 0);
+        metaWrapEl.dataset.natTitleW = String(natTitleW);
+        const totalNatW = natTitleW + Math.max(0, gapPx) + natArtistW;
+
+        if (totalNatW <= fixedMetaW + 2) {
+          titleVp.style.flex = "0 0 auto";
+          artistVp.style.flex = "0 0 auto";
+          setupSingleMarqueeTrack(titleVp, titleTrack, false);
+          setupSingleMarqueeTrack(artistVp, artistTrack, false);
+          titleVp.classList.remove("static-ellipsis");
+          artistVp.classList.remove("static-ellipsis");
+        } else if (overflowMode === "full") {
+          metaWrapEl.dataset.combinedFullMode = "1";
+          artistVp.classList.add("hidden");
+          titleVp.style.setProperty("width", `${fixedMetaW}px`, "important");
+          titleVp.style.setProperty("max-width", `${fixedMetaW}px`, "important");
+          titleTrack.innerHTML = `<span id="tb-title-span" class="tb-title-span"></span><span class="tb-meta-inline-sep"></span><span class="tb-artist-span"></span>`;
+          titleTrack.querySelector(".tb-title-span").textContent = state.title || "";
+          titleTrack.querySelector(".tb-artist-span").textContent = state.artist || "";
+          const combinedScrollEnabled = Boolean(tbSettings.tbTitleMarqueeEnabled || tbSettings.tbArtistMarqueeEnabled);
+          setupSingleMarqueeTrack(titleVp, titleTrack, combinedScrollEnabled);
+        } else {
+          metaWrapEl.classList.add("split-meta-active");
+          const maxTitleShare = Math.floor(fixedMetaW * 0.62);
+          const maxArtistShare = Math.max(24, fixedMetaW - maxTitleShare - Math.max(0, gapPx));
+
+          let allocTitleW = maxTitleShare;
+          let allocArtistW = maxArtistShare;
+
+          if (natTitleW <= maxTitleShare) {
+            allocTitleW = natTitleW;
+            allocArtistW = Math.max(24, fixedMetaW - natTitleW - Math.max(0, gapPx));
+          } else if (natArtistW <= maxArtistShare) {
+            allocArtistW = natArtistW;
+            allocTitleW = Math.max(24, fixedMetaW - natArtistW - Math.max(0, gapPx));
+          }
+
+          titleVp.style.flex = "0 0 auto";
+          titleVp.style.setProperty("width", `${allocTitleW}px`, "important");
+          titleVp.style.setProperty("max-width", `${allocTitleW}px`, "important");
+
+          artistVp.style.flex = "0 0 auto";
+          artistVp.style.setProperty("width", `${allocArtistW}px`, "important");
+          artistVp.style.setProperty("max-width", `${allocArtistW}px`, "important");
+
+          setupSingleMarqueeTrack(titleVp, titleTrack, Boolean(tbSettings.tbTitleMarqueeEnabled));
+          setupSingleMarqueeTrack(artistVp, artistTrack, Boolean(tbSettings.tbArtistMarqueeEnabled));
+        }
+      } else {
+        artistVp.classList.toggle("hidden", !showArtist);
+        titleTrack.innerHTML = `<span id="tb-title-span" class="tb-title-span"></span>`;
+        titleTrack.querySelector(".tb-title-span").textContent = state.title || "";
+        const natTitleW = Math.ceil(titleTrack.scrollWidth || 0);
+        metaWrapEl.dataset.natTitleW = String(natTitleW);
+        const targetW = showArtist ? fixedMetaW : Math.min(fixedMetaW, Math.max(24, natTitleW));
+        applyMetaWrapWidth(targetW);
+        titleVp.style.setProperty("width", `${targetW}px`, "important");
+        titleVp.style.setProperty("max-width", `${targetW}px`, "important");
+        setupSingleMarqueeTrack(titleVp, titleTrack, Boolean(tbSettings.tbTitleMarqueeEnabled));
+
+        if (showArtist) {
+          artistVp.style.setProperty("width", `${fixedMetaW}px`, "important");
+          artistVp.style.setProperty("max-width", `${fixedMetaW}px`, "important");
+          artistTrack.innerHTML = `<span id="tb-artist-span" class="tb-artist-span"></span>`;
+          artistTrack.querySelector(".tb-artist-span").textContent = state.artist || "";
+          setupSingleMarqueeTrack(artistVp, artistTrack, Boolean(tbSettings.tbArtistMarqueeEnabled));
+        }
+      }
+
+      if (animateSwitch && tbSettings.tbMetaFancySwitch) {
+        const cls = tbSettings.tbMetaSwitchDir === "lr" ? "anim-tb-lr" : "anim-tb-ud";
+        metaWrapEl.classList.remove("anim-tb-ud", "anim-tb-lr");
+        void metaWrapEl.offsetWidth;
+        metaWrapEl.classList.add(cls);
+      }
+
+      // 确保歌曲切换或基础重算后立即同步压缩隐藏布局与 7/3 分栏宽度，杜绝留下空隙
+      if (!_inRefreshMetaLayout && typeof updateSquashHideLayout === "function") {
+        _inRefreshMetaLayout = true;
+        try {
+          updateSquashHideLayout();
+          if (typeof evaluateSplit73ModeAndMasks === "function") evaluateSplit73ModeAndMasks();
+        } finally {
+          _inRefreshMetaLayout = false;
+        }
+        schedulePostLayoutStabilize();
+      }
+    }
+
+    function stepMetaMarquee(dtSec) {
+      if (!tbSettings.tbShowMeta) return;
+      const tTrack = document.getElementById("tb-title-track");
+      if (tTrack && tTrack.classList.contains("is-looping")) {
+        const loopW = parseFloat(tTrack.dataset.unitWidth || "0");
+        if (loopW > 10) {
+          titleMarqueeOffset = (titleMarqueeOffset + (tbSettings.tbTitleMarqueeSpeed || 24) * dtSec) % loopW;
+          tTrack.style.transform = `translate3d(${-titleMarqueeOffset.toFixed(1)}px, 0, 0)`;
+        }
+      }
+      const aTrack = document.getElementById("tb-artist-track");
+      const aVp = document.getElementById("tb-artist-vp");
+      if (aTrack && aVp && !aVp.classList.contains("hidden") && aTrack.classList.contains("is-looping")) {
+        const loopW = parseFloat(aTrack.dataset.unitWidth || "0");
+        if (loopW > 10) {
+          artistMarqueeOffset = (artistMarqueeOffset + (tbSettings.tbArtistMarqueeSpeed || 24) * dtSec) % loopW;
+          aTrack.style.transform = `translate3d(${-artistMarqueeOffset.toFixed(1)}px, 0, 0)`;
+        }
+      }
+    }
+
+    // 接收来自 C# WASAPI Loopback + 1024点 FFT 的真实左右声道 32 频段数据
+    const nativeFftL = new Float32Array(32);
+    const nativeFftR = new Float32Array(32);
+    const waveHistory = new Float32Array(40);
+    let nativeRms = 0;
+    let lastNativeSpecPerf = 0;
+
+    window.onNativeSpectrum = (csvStr) => {
+      lastNativeSpecPerf = performance.now();
+      if (!csvStr || csvStr === "SILENT") {
+        nativeFftL.fill(0);
+        nativeFftR.fill(0);
+        nativeRms = 0;
+        return;
+      }
+      const parts = csvStr.split(",");
+      if (parts.length >= 65) {
+        for (let i = 0; i < 32; i++) {
+          nativeFftL[i] = Math.max(0, Math.min(1, parseInt(parts[i], 10) / 1000));
+          nativeFftR[i] = Math.max(0, Math.min(1, parseInt(parts[32 + i], 10) / 1000));
+        }
+        nativeRms = Math.max(0, Math.min(1, parseInt(parts[64], 10) / 1000));
+      }
+    };
+
+    function sampleFftBand(arr, normPos) {
+      const idxFloat = Math.max(0, Math.min(31, normPos * 31));
+      const i0 = Math.floor(idxFloat);
+      const i1 = Math.min(31, i0 + 1);
+      const frac = idxFloat - i0;
+      return arr[i0] * (1 - frac) + arr[i1] * frac;
+    }
+
+    // 真实 WASAPI + FFT 驱动的 5 种条形模式（立体声 / 山 / 镜子 / 海浪 / 呼吸）
+    function renderSpectrum(nowPerf, dtSec) {
+      if (!tbSettings.tbShowVisualizer) return;
+      const count = Math.max(1, Math.min(40, Number(tbSettings.tbSpecCount || 16)));
+      const barW = Math.max(1, Math.min(16, Number(tbSettings.tbSpecWidth || 3)));
+      const gap = Math.max(0, Math.min(16, Number(tbSettings.tbSpecGap ?? 2)));
+      const totalW = count * barW + Math.max(0, count - 1) * gap;
+      const h = 24;
+
+      if (specCanvas.width !== totalW) specCanvas.width = totalW;
+      specCtx.clearRect(0, 0, totalW, h);
+
+      let rgbStr = state.isTaskbarLight ? "24, 24, 30" : "255, 255, 255";
+      if (tbSettings.tbSpecColorMode === "theme") {
+        rgbStr = state.coverThemeRgb || state.themeRgb || "96, 205, 255";
+      } else if (tbSettings.tbSpecColorMode === "accent") {
+        rgbStr = getProgramAccentRgb();
+      } else if (tbSettings.tbSpecColorMode === "custom") {
+        rgbStr = hexToRgbString(tbSettings.tbSpecCustomColor || "#60cdff");
+      }
+
+      // 频谱对比度智能反色：若开启了 tbSpecAutoInvert 且颜色与任务栏底色过于接近，则自动取反色（黑或白）
+      if (tbSettings.tbSpecAutoInvert !== false) {
+        const parts = String(rgbStr).split(",").map(v => parseInt(v.trim(), 10) || 0);
+        const lum = 0.299 * (parts[0] ?? 255) + 0.587 * (parts[1] ?? 255) + 0.114 * (parts[2] ?? 255);
+        if (state.isTaskbarLight && lum > 175) {
+          // 浅色任务栏（白底）下频谱颜色太亮看不清 -> 强制反转为深黑
+          rgbStr = "24, 24, 30";
+        } else if (!state.isTaskbarLight && lum < 85) {
+          // 深色任务栏（黑底）下频谱颜色太暗看不清（如深色专辑封面主题色） -> 强制反转为纯白
+          rgbStr = "255, 255, 255";
+        }
+      }
+      specCtx.fillStyle = `rgba(${rgbStr}, 0.92)`;
+
+      const mode = tbSettings.tbSpecMode || "stereo";
+      const anchor = tbSettings.tbSpecAnchor || "center";
+      const sens = Math.max(0, Math.min(300, Number(tbSettings.tbSpecSensitivity ?? 150))) / 150.0;
+      const isSmooth = Boolean(tbSettings.tbSpecSmooth);
+
+      const hasNativeAudio = (nowPerf - lastNativeSpecPerf < 550) && (nativeRms > 0.0001);
+      const isMusicPlaying = Boolean(state.isPlaying);
+      const audioActive = hasNativeAudio || isMusicPlaying;
+      const rawTargets = new Float32Array(count);
+
+      // 若系统原生硬件音频未输出或静音，但在播放音乐，则依据播放时刻与节奏生成律动模拟波形
+      const simPhase = (nowPerf * 0.001) % 1000.0;
+      const beatPulse = Math.pow(Math.max(0, Math.sin(simPhase * Math.PI * 2.2)), 3.0);
+      const subPulse = Math.pow(Math.max(0, Math.sin(simPhase * Math.PI * 1.1 + 0.4)), 2.5);
+
+      if (mode === "wave") {
+        for (let k = count - 1; k > 0; k--) {
+          waveHistory[k] = waveHistory[k - 1];
+        }
+        const bassMid = (sampleFftBand(nativeFftL, 0.18) + sampleFftBand(nativeFftR, 0.18) + nativeRms) / 3;
+        waveHistory[0] = audioActive ? bassMid : 0;
+      }
+
+      for (let i = 0; i < count; i++) {
+        if (!audioActive || sens <= 0.01) {
+          rawTargets[i] = 2.5;
+          continue;
+        }
+
+        const normX = count > 1 ? i / (count - 1) : 0.5;
+        let normEnergy = 0;
+
+        if (hasNativeAudio) {
+          if (mode === "stereo") {
+            const half = count / 2;
+            if (i < half) {
+              const bandPos = Math.max(0, Math.min(1, (half - 1 - i) / Math.max(1, half - 1)));
+              normEnergy = sampleFftBand(nativeFftL, bandPos) * sens;
+            } else {
+              const bandPos = Math.max(0, Math.min(1, (i - half) / Math.max(1, count - half - 1)));
+              normEnergy = sampleFftBand(nativeFftR, bandPos) * sens;
+            }
+          } else if (mode === "hills") {
+            const distCenter = Math.abs(normX - 0.5) * 2;
+            const monoVal = 0.5 * (sampleFftBand(nativeFftL, distCenter * 0.85) + sampleFftBand(nativeFftR, distCenter * 0.85));
+            const mountainEnv = 0.35 + 0.65 * Math.exp(-Math.pow((normX - 0.5) * 2.8, 2));
+            normEnergy = monoVal * mountainEnv * sens;
+          } else if (mode === "mirror") {
+            // 镜子模式：两边最高、中间最低（以中央为凹形谷底对称外扩，外侧低频能量充沛呈现峰值）
+            const distCenter = Math.abs(i - (count - 1) / 2) / Math.max(1, (count - 1) / 2);
+            const bandPos = Math.max(0, Math.min(1, (1.0 - distCenter) * 0.65));
+            const monoVal = 0.5 * (sampleFftBand(nativeFftL, bandPos) + sampleFftBand(nativeFftR, bandPos));
+            const mirrorEnv = 0.28 + 0.72 * Math.pow(distCenter, 1.35);
+            normEnergy = monoVal * mirrorEnv * sens;
+          } else if (mode === "wave") {
+            const bandVal = 0.5 * (sampleFftBand(nativeFftL, normX) + sampleFftBand(nativeFftR, normX));
+            normEnergy = (waveHistory[i] * 0.72 + bandVal * 0.28) * sens;
+          } else if (mode === "breathe") {
+            const dome = 0.70 + 0.30 * Math.sin(normX * Math.PI);
+            normEnergy = nativeRms * dome * sens;
+          }
+        } else if (isMusicPlaying) {
+          // 音乐处于播放状态但硬件循环捕获静音时的有机声乐律动生成
+          const waveFreq = 1.6 + Math.sin(normX * Math.PI * 3.0 + simPhase * 3.0) * 0.4;
+          const harm1 = Math.sin(simPhase * 6.28 * waveFreq + normX * 4.2) * 0.5 + 0.5;
+          const harm2 = Math.cos(simPhase * 4.10 + normX * 6.5) * 0.5 + 0.5;
+          let baseEnv = 0.35 + 0.65 * (1.0 - Math.pow(normX, 0.75));
+          if (mode === "hills") {
+            baseEnv = 0.4 + 0.6 * Math.exp(-Math.pow((normX - 0.5) * 2.6, 2));
+          } else if (mode === "mirror") {
+            // 镜子模式模拟包络：中央为最低谷底，两端对称上升至最高峰
+            const distCenter = Math.abs(normX - 0.5) * 2;
+            baseEnv = 0.30 + 0.70 * Math.pow(distCenter, 1.35);
+          }
+          const simulatedVal = (beatPulse * 0.50 + subPulse * 0.25 + (harm1 * 0.6 + harm2 * 0.4) * 0.45) * baseEnv;
+          normEnergy = Math.max(0.04, simulatedVal) * sens;
+        }
+
+        if (isSmooth && normEnergy > 0.008) {
+          normEnergy = 0.14 + Math.pow(Math.min(1.5, normEnergy), 0.58) * 0.74;
+        }
+
+        const minH = 2.5;
+        const maxH = isSmooth ? (h - 3.5) : (h - 1.5);
+        rawTargets[i] = Math.max(minH, Math.min(maxH, minH + normEnergy * (maxH - minH)));
+      }
+
+      const attackRate = 1 - Math.exp(-dtSec * (isSmooth ? 18 : 28));
+      const releaseRate = 1 - Math.exp(-dtSec * (isSmooth ? 9 : 14));
+
+      for (let i = 0; i < count; i++) {
+        let tgt = rawTargets[i];
+        if (isSmooth && count >= 3 && audioActive) {
+          const prev = rawTargets[Math.max(0, i - 1)];
+          const next = rawTargets[Math.min(count - 1, i + 1)];
+          tgt = prev * 0.26 + tgt * 0.48 + next * 0.26;
+        }
+        const rate = (tgt > specValues[i]) ? attackRate : releaseRate;
+        specValues[i] += (tgt - specValues[i]) * rate;
+        const bh = Math.max(2.5, specValues[i]);
+        const x = i * (barW + gap);
+
+        let y = (h - bh) / 2;
+        if (anchor === "bottom") y = h - bh - 1;
+        else if (anchor === "top") y = 1;
+
+        if (tbSettings.tbSpecRadius && barW >= 2) {
+          specCtx.beginPath();
+          if (specCtx.roundRect) {
+            specCtx.roundRect(x, y, barW, bh, barW / 2);
+          } else {
+            specCtx.rect(x, y, barW, bh);
+          }
+          specCtx.fill();
+        } else {
+          specCtx.fillRect(x, y, barW, bh);
+        }
+      }
+    }
+
+    function updateSquashHideLayout() {
+      const s = tbSettings || {};
+      const dock = document.getElementById("tb-dock-box");
+      if (!dock) return;
+
+      const coverEl = document.getElementById("tb-cover-wrap");
+      const titleEl = document.getElementById("tb-title-vp");
+      const artistEl = document.getElementById("tb-artist-vp");
+      const metaWrap = document.getElementById("tb-meta-wrap");
+      const prevEl = document.getElementById("tb-btn-prev");
+      const toggleEl = document.getElementById("tb-btn-toggle");
+      const nextEl = document.getElementById("tb-btn-next");
+      const repeatEl = document.getElementById("tb-btn-repeat");
+      const ctrlWrap = document.getElementById("tb-controls-wrap");
+      const specEl = document.getElementById("tb-spec-wrap");
+      const lyricsEl = document.getElementById("tb-lyrics-box");
+
+      const allControlled = [
+        coverEl, titleEl, artistEl, metaWrap,
+        prevEl, toggleEl, nextEl, repeatEl, ctrlWrap,
+        specEl, lyricsEl
+      ];
+
+      const fixedMetaW = Math.max(40, Number(s.tbMetaMaxWidth || 135));
+      const multiline = Boolean(s.tbMetaMultiline);
+
+      function computeMetaTargetWidth(titleVis, artistVis) {
+        if (titleVis && !artistVis) {
+          if (artistEl && artistEl.classList.contains("squash-hidden")) {
+            return Math.max(24, Math.floor(fixedMetaW * 0.7));
+          }
+          if (metaWrap && metaWrap.dataset.combinedFullMode === "1") {
+            return fixedMetaW;
+          }
+          const natT = Number(metaWrap?.dataset?.natTitleW || 0);
+          return natT > 0 ? Math.min(fixedMetaW, Math.max(24, natT)) : Math.max(48, Math.floor(fixedMetaW * 0.62));
+        }
+        if (!titleVis && artistVis) {
+          return Math.max(36, Math.floor(fixedMetaW * 0.38));
+        }
+        return fixedMetaW;
+      }
+
+      function syncMetaWrapDimensions() {
+        if (!metaWrap || metaWrap.classList.contains("hidden")) return;
+        const titleVis = Boolean(titleEl && !titleEl.classList.contains("hidden") && !titleEl.classList.contains("squash-hidden"));
+        const artistVis = Boolean(artistEl && !artistEl.classList.contains("hidden") && !artistEl.classList.contains("squash-hidden"));
+        if (!titleVis && !artistVis) {
+          metaWrap.classList.add("squash-hidden");
+          metaWrap.style.removeProperty("width");
+          metaWrap.style.removeProperty("min-width");
+          metaWrap.style.removeProperty("max-width");
+          metaWrap.style.removeProperty("flex");
+          return;
+        }
+        metaWrap.classList.remove("squash-hidden");
+        const targetMetaW = computeMetaTargetWidth(titleVis, artistVis);
+        const artistSquashed = Boolean(artistEl && artistEl.classList.contains("squash-hidden"));
+        const prevTitleW = titleEl ? titleEl.style.width : "";
+        if (titleVis && !artistVis && titleEl) {
+          if (artistSquashed) titleEl.dataset.squashWidthApplied = "1";
+          titleEl.style.setProperty("width", `${targetMetaW}px`, "important");
+          titleEl.style.setProperty("max-width", `${targetMetaW}px`, "important");
+          if (titleEl.style.width !== prevTitleW) {
+            recheckMetaMarqueeNow(false);
+          }
+        } else if (titleEl && titleEl.dataset.squashWidthApplied === "1") {
+          delete titleEl.dataset.squashWidthApplied;
+          titleEl.style.removeProperty("width");
+          titleEl.style.removeProperty("max-width");
+          if (!_inRefreshMetaLayout && typeof refreshMetaDisplay === "function") {
+            refreshMetaDisplay(false);
+            return;
+          }
+        }
+        metaWrap.style.setProperty("width", `${targetMetaW}px`, "important");
+        metaWrap.style.setProperty("min-width", `${targetMetaW}px`, "important");
+        metaWrap.style.setProperty("max-width", `${targetMetaW}px`, "important");
+        metaWrap.style.setProperty("flex", `0 0 ${targetMetaW}px`, "important");
+      }
+
+      if (s.tbSquashHideEnabled === false) {
+        allControlled.forEach(el => el?.classList.remove("squash-hidden"));
+        syncMetaWrapDimensions();
+        return;
+      }
+
+      // 先恢复所有元素显示，进行基于配置目标尺寸的零延迟空间测算
+      allControlled.forEach(el => el?.classList.remove("squash-hidden"));
+      syncMetaWrapDimensions();
+
+      const totalWinAvail = Math.max(30, Math.min(window.innerWidth || 440, backendAllocatedCssW || 440) - 16);
+
+      // 基于配置项与可见状态计算非歌词模块总宽度（不受 CSS width 过渡动画未完成影响）
+      function calcFixedW() {
+        let w = 0;
+        if (coverEl && !coverEl.classList.contains("hidden") && !coverEl.classList.contains("squash-hidden")) {
+          w += Number(s.tbCoverSize || 26) + 10;
+        }
+        if (metaWrap && !metaWrap.classList.contains("hidden") && !metaWrap.classList.contains("squash-hidden")) {
+          const titleVis = Boolean(titleEl && !titleEl.classList.contains("hidden") && !titleEl.classList.contains("squash-hidden"));
+          const artistVis = Boolean(artistEl && !artistEl.classList.contains("hidden") && !artistEl.classList.contains("squash-hidden"));
+          if (titleVis || artistVis) {
+            w += computeMetaTargetWidth(titleVis, artistVis) + 10;
+          }
+        }
+        if (ctrlWrap && !ctrlWrap.classList.contains("hidden") && !ctrlWrap.classList.contains("squash-hidden")) {
+          const btnSize = Number(s.tbCtrlSize || 26);
+          const btnGap = Number(s.tbCtrlGap ?? 3);
+          let visCount = 0;
+          [prevEl, toggleEl, nextEl, repeatEl].forEach(btn => {
+            if (btn && !btn.classList.contains("hidden") && !btn.classList.contains("squash-hidden")) {
+              visCount++;
+            }
+          });
+          if (visCount > 0) {
+            w += visCount * btnSize + Math.max(0, visCount - 1) * btnGap + 10;
+          }
+        }
+        if (specEl && !specEl.classList.contains("hidden") && !specEl.classList.contains("squash-hidden")) {
+          const count = Math.max(1, Math.min(40, Number(s.tbSpecCount || 16)));
+          const barW = Math.max(1, Number(s.tbSpecWidth || 3));
+          const gap = Math.max(0, Number(s.tbSpecGap ?? 2));
+          const specW = Math.max(12, count * barW + Math.max(0, count - 1) * gap);
+          w += specW + 10;
+        }
+        return w;
+      }
+
+      const MIN_LYRICS_W = 130;
+      let fixedW = calcFixedW();
+      let availForLyrics = totalWinAvail - fixedW;
+      const neededLyricsW = measureNaturalLine1Widths();
+
+      // 歌词区域最小宽度为 130px：只要歌词可用宽度 >= 130px（或已能完整放下短歌词），不隐藏任何元素；再缩小即开始按序隐藏
+      if (availForLyrics >= MIN_LYRICS_W || availForLyrics >= neededLyricsW) {
+        return;
+      }
+
+      const defaultSquashOrder = ["lyrics", "spec", "artist", "repeat", "prev", "next", "title", "toggle", "cover"];
+      const order = (Array.isArray(s.tbSquashOrder) && s.tbSquashOrder.length > 0)
+        ? s.tbSquashOrder
+        : defaultSquashOrder;
+
+      const squashMap = {
+        cover: coverEl,
+        title: titleEl,
+        artist: artistEl,
+        next: nextEl,
+        toggle: toggleEl,
+        prev: prevEl,
+        repeat: repeatEl,
+        spec: specEl,
+        lyrics: lyricsEl
+      };
+
+      const squashKeyToSetting = {
+        cover: "tbSquashHideCover",
+        title: "tbSquashHideTitle",
+        artist: "tbSquashHideArtist",
+        next: "tbSquashHideNext",
+        toggle: "tbSquashHideToggle",
+        prev: "tbSquashHidePrev",
+        repeat: "tbSquashHideRepeat",
+        spec: "tbSquashHideSpec",
+        lyrics: "tbSquashHideLyrics"
+      };
+
+      for (let i = 0; i < order.length; i++) {
+        const key = order[i];
+        const settingKey = squashKeyToSetting[key];
+        if (s[settingKey] === false) {
+          continue;
+        }
+        const el = squashMap[key];
+        if (el && !el.classList.contains("squash-hidden") && !el.classList.contains("hidden")) {
+          el.classList.add("squash-hidden");
+
+          syncMetaWrapDimensions();
+          if (ctrlWrap) {
+            const prevH = (!prevEl || prevEl.classList.contains("squash-hidden") || prevEl.classList.contains("hidden"));
+            const toggleH = (!toggleEl || toggleEl.classList.contains("squash-hidden") || toggleEl.classList.contains("hidden"));
+            const nextH = (!nextEl || nextEl.classList.contains("squash-hidden") || nextEl.classList.contains("hidden"));
+            const repeatH = (!repeatEl || repeatEl.classList.contains("squash-hidden") || repeatEl.classList.contains("hidden"));
+            ctrlWrap.classList.toggle("squash-hidden", prevH && toggleH && nextH && repeatH);
+          }
+
+          fixedW = calcFixedW();
+          availForLyrics = totalWinAvail - fixedW;
+          // 若歌词区域已恢复到最小宽度 (130px) 或可完整显示当前句，立即停止隐藏后续元素
+          if (availForLyrics >= MIN_LYRICS_W || availForLyrics >= neededLyricsW) {
+            break;
+          }
+        }
+      }
+    }
+
+    function getFixedModulesTotalWidth(ignoreSquash = false) {
+      const s = tbSettings || {};
+      let w = 0;
+      const isVis = (el) => el && !el.classList.contains("hidden") && (ignoreSquash || !el.classList.contains("squash-hidden"));
+      if (isVis(coverWrapEl)) {
+        w += Number(s.tbCoverSize || 26) + 10;
+      }
+      if (isVis(metaWrapEl)) {
+        const fixedMetaW = Math.max(40, Number(s.tbMetaMaxWidth || 135));
+        const titleEl = document.getElementById("tb-title-vp");
+        const artistEl = document.getElementById("tb-artist-vp");
+        const titleVis = isVis(titleEl);
+        const artistVis = isVis(artistEl);
+        if (titleVis || artistVis) {
+          let mW = fixedMetaW;
+          if (titleVis && !artistVis) {
+            if (artistEl && artistEl.classList.contains("squash-hidden")) {
+              mW = Math.max(24, Math.floor(fixedMetaW * 0.7));
+            } else if (metaWrapEl?.dataset?.combinedFullMode === "1") {
+              mW = fixedMetaW;
+            } else {
+              const natT = Number(metaWrapEl?.dataset?.natTitleW || 0);
+              mW = natT > 0 ? Math.min(fixedMetaW, Math.max(24, natT)) : Math.max(48, Math.floor(fixedMetaW * 0.62));
+            }
+          } else if (!titleVis && artistVis) {
+            mW = Math.max(36, Math.floor(fixedMetaW * 0.38));
+          }
+          w += mW + 10;
+        }
+      }
+      if (isVis(controlsWrapEl)) {
+        const btnSize = Number(s.tbCtrlSize || 26);
+        const btnGap = Number(s.tbCtrlGap ?? 3);
+        let visCount = 0;
+        ["tb-btn-prev", "tb-btn-toggle", "tb-btn-next", "tb-btn-repeat"].forEach(id => {
+          if (isVis(document.getElementById(id))) visCount++;
+        });
+        if (visCount > 0) {
+          w += visCount * btnSize + Math.max(0, visCount - 1) * btnGap + 10;
+        }
+      }
+      if (isVis(specWrapEl)) {
+        const count = Math.max(1, Math.min(40, Number(s.tbSpecCount || 16)));
+        const barW = Math.max(1, Number(s.tbSpecWidth || 3));
+        const gap = Math.max(0, Number(s.tbSpecGap ?? 2));
+        w += Math.max(12, count * barW + Math.max(0, count - 1) * gap) + 10;
+      }
+      return w;
+    }
+
+    function getEffectiveTotalAvailWidth() {
+      const totalWinAvail = Math.min(
+        Math.max(60, (window.innerWidth || 440) - 16),
+        Math.max(60, (backendAllocatedCssW || 440) - 16)
+      );
+      return Math.max(48, totalWinAvail - getFixedModulesTotalWidth());
+    }
+
+    function measureNaturalLine1Widths() {
+      const wasSplit = row1El.classList.contains("split-73-active");
+      if (wasSplit) row1El.classList.remove("split-73-active");
+
+      const inlineSpan = line1El.querySelector(".tb-inline-trans");
+      const fullW = line1El.offsetWidth || 80;
+      if (inlineSpan) {
+        const gapW = 6 + Number(tbSettings.tbLineGap ?? 2);
+        const spanW = inlineSpan.offsetWidth + gapW;
+        naturalMainWordsW = Math.max(20, fullW - spanW);
+        naturalInlineTransW = spanW;
+      } else {
+        naturalMainWordsW = fullW;
+        naturalInlineTransW = 0;
+      }
+
+      if (wasSplit) row1El.classList.add("split-73-active");
+      return naturalMainWordsW + naturalInlineTransW;
+    }
+
+    function updateViewportGradualMask(vpEl, shiftX, maxScroll, bleedPx = 28, fadeSpanPx = 24) {
+      if (maxScroll <= 2) {
+        vpEl.classList.remove("is-overflowing");
+        vpEl.style.maskImage = "none";
+        vpEl.style.webkitMaskImage = "none";
+        return;
+      }
+      vpEl.classList.add("is-overflowing");
+      if (!tbSettings.tbFancyCutoff) {
+        vpEl.style.maskImage = "none";
+        vpEl.style.webkitMaskImage = "none";
+        return;
+      }
+
+      const tL = Math.max(0, Math.min(1, shiftX / fadeSpanPx));
+      const bleedAlphaL = (1 - tL).toFixed(3);
+      const innerFadeL = bleedPx + Math.round(fadeSpanPx * tL);
+
+      const remaining = Math.max(0, maxScroll - shiftX);
+      let bleedAlphaR = "0.000";
+      let innerFadeR = bleedPx + fadeSpanPx;
+      if (remaining <= 1) {
+        bleedAlphaR = "1.000";
+        innerFadeR = bleedPx;
+      } else if (remaining < fadeSpanPx) {
+        const tR = Math.max(0, Math.min(1, remaining / fadeSpanPx));
+        bleedAlphaR = (1 - tR).toFixed(3);
+        innerFadeR = bleedPx + Math.round(fadeSpanPx * tR);
+      }
+
+      let grad = "";
+      if (shiftX > 2) {
+        grad = `linear-gradient(90deg, rgba(0,0,0,${bleedAlphaL}) 0px, rgba(0,0,0,${bleedAlphaL}) ${bleedPx}px, #000 ${innerFadeL}px, #000 calc(100% - ${innerFadeR}px), rgba(0,0,0,${bleedAlphaR}) calc(100% - ${bleedPx}px), rgba(0,0,0,${bleedAlphaR}) 100%)`;
+      } else {
+        grad = `linear-gradient(90deg, #000 0px, #000 calc(100% - ${innerFadeR}px), rgba(0,0,0,${bleedAlphaR}) calc(100% - ${bleedPx}px), rgba(0,0,0,${bleedAlphaR}) 100%)`;
+      }
+      vpEl.style.maskImage = grad;
+      vpEl.style.webkitMaskImage = grad;
+    }
+
+    function reportHitZonesToBackend() {
+      requestAnimationFrame(() => {
+        const api = getHostApi();
+        if (!api || !api.sync_hit_zones) return;
+        const buttons = {};
+        let anyVisible = false;
+        if (!controlsWrapEl.classList.contains("hidden")) {
+          ["tb-btn-prev", "tb-btn-toggle", "tb-btn-next", "tb-btn-repeat"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && !el.classList.contains("hidden")) {
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0) {
+                buttons[id] = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+                anyVisible = true;
+              }
+            }
+          });
+        }
+        api.sync_hit_zones(JSON.stringify({ enabled: anyVisible, buttons }));
+      });
+    }
+
+    function evaluateSplit73ModeAndMasks() {
+      const availW = getEffectiveTotalAvailWidth();
+      const combinedW = naturalMainWordsW + naturalInlineTransW;
+      const isOverflowing = combinedW > availW + 2;
+      const mode = tbSettings.tbInlineOverflowMode || "split";
+
+      // 第一行根据设置项执行分栏或全文滚动
+      const shouldSplit73 = Boolean(
+        tbSettings.tbInlineTrans &&
+        currentHasInlineTrans &&
+        isOverflowing &&
+        mode === "split"
+      );
+
+      row1El.classList.toggle("split-73-active", shouldSplit73);
+      vp1TransEl.classList.toggle("hidden", !shouldSplit73);
+
+      if (shouldSplit73) {
+        const maxLeftW = Math.max(28, availW * 0.7 - 12);
+        const actualLeftW = Math.min(maxLeftW, naturalMainWordsW);
+        const isLeftShort = (naturalMainWordsW <= maxLeftW);
+
+        // 歌词短不用滚动时，歌词视口宽度紧缩为内容宽度，使右侧翻译视口紧靠歌词向左对齐展示与滚动
+        if (isLeftShort) {
+          vp1El.style.flex = "0 0 auto";
+          vp1El.style.maxWidth = `${actualLeftW + 14}px`;
+        } else {
+          vp1El.style.flex = "0 1 auto";
+          vp1El.style.maxWidth = `${maxLeftW}px`;
+        }
+
+        const rightAvailW = Math.max(20, availW - (isLeftShort ? (actualLeftW + 10) : maxLeftW) - 12);
+        const realVpLeftW = Math.max(20, (vp1El.clientWidth || maxLeftW) - 12);
+        const maxScrollLeft = naturalMainWordsW > realVpLeftW + 2 ? Math.max(0, naturalMainWordsW - realVpLeftW + 6) : 0;
+        const transBoxW = Math.ceil(line1TransEl.scrollWidth || line1TransEl.offsetWidth || 0);
+        const realVpW = Math.max(20, (vp1TransEl.clientWidth || rightAvailW) - 12);
+        const maxScrollRight = transBoxW > realVpW + 2 ? Math.max(0, transBoxW - realVpW + 6) : 0;
+
+        if (maxScrollLeft <= 2) {
+          currentShiftX1 = 0; targetShiftX1 = 0;
+          line1El.style.transform = "translate3d(0,0,0)";
+        }
+        if (maxScrollRight <= 2) {
+          currentShiftX1Trans = 0; targetShiftX1Trans = 0;
+          line1TransEl.style.transform = "translate3d(0,0,0)";
+        }
+        updateViewportGradualMask(vp1El, currentShiftX1, maxScrollLeft, 6, 18);
+        updateViewportGradualMask(vp1TransEl, currentShiftX1Trans, maxScrollRight, 6, 16);
+      } else {
+        vp1El.style.removeProperty("flex");
+        vp1El.style.removeProperty("max-width");
+        vp1TransEl.style.removeProperty("flex");
+        vp1TransEl.style.removeProperty("max-width");
+        currentShiftX1Trans = 0; targetShiftX1Trans = 0;
+        line1TransEl.style.transform = "translate3d(0,0,0)";
+        const maxVisualOverflow = Math.max(0, combinedW - availW);
+        if (maxVisualOverflow <= 2) {
+          currentShiftX1 = 0; targetShiftX1 = 0;
+          line1El.style.transform = "translate3d(0,0,0)";
+        }
+        updateViewportGradualMask(vp1El, currentShiftX1, maxVisualOverflow, 28, 24);
+      }
+
+      // 第二行歌词后接翻译：完全跟随设置项 tbInlineOverflowMode，未播放前保持静止
+      const secLyricPart = line2El.querySelector(".tb-sec-lyric-part");
+      const secTransPart = line2El.querySelector(".tb-sec-trans-part");
+
+      if (secLyricPart && secTransPart) {
+        secLyricPart.style.removeProperty("max-width");
+        secLyricPart.style.removeProperty("mask-image");
+        secLyricPart.style.removeProperty("-webkit-mask-image");
+        secTransPart.style.removeProperty("max-width");
+        secTransPart.style.removeProperty("mask-image");
+        secTransPart.style.removeProperty("-webkit-mask-image");
+
+        const natLyric2W = secLyricPart.scrollWidth || 0;
+        const natTrans2W = secTransPart.scrollWidth || 0;
+        const gap2W = 6 + Number(tbSettings.tbLineGap ?? 2);
+        const totalW2 = natLyric2W + gap2W + natTrans2W;
+
+        if (totalW2 > availW + 2) {
+          if (mode === "split") {
+            const maxLyric2W = Math.max(28, Math.floor(availW * 0.7 - 8));
+            const actualLyric2W = Math.min(maxLyric2W, natLyric2W);
+            const maxTrans2W = Math.max(20, Math.floor(availW - actualLyric2W - gap2W - 4));
+
+            if (natLyric2W > maxLyric2W) {
+              secLyricPart.style.maxWidth = `${maxLyric2W}px`;
+              secLyricPart.style.overflow = "hidden";
+            }
+            if (natTrans2W > maxTrans2W) {
+              secTransPart.style.maxWidth = `${maxTrans2W}px`;
+              secTransPart.style.overflow = "hidden";
+            }
+            updateViewportGradualMask(vp2El, 0, 0, 28, 24);
+          } else {
+            const maxOverflow2 = Math.max(0, totalW2 - availW);
+            updateViewportGradualMask(vp2El, 0, maxOverflow2, 28, 24);
+          }
+        } else {
+          updateViewportGradualMask(vp2El, 0, 0, 28, 24);
+        }
+
+        currentShiftX2 = 0; targetShiftX2 = 0;
+        line2El.style.transform = "translate3d(0, 0, 0)";
+      } else {
+        const maxScroll2 = Math.max(0, line2El.offsetWidth - availW);
+        if (maxScroll2 <= 2) {
+          currentShiftX2 = 0; targetShiftX2 = 0;
+          line2El.style.transform = "translate3d(0,0,0)";
+        }
+        updateViewportGradualMask(vp2El, currentShiftX2, maxScroll2, 28, 24);
+      }
+
+      reportHitZonesToBackend();
+    }
+
+    let _lastSyncLayoutKey = "";
+    async function syncWindowGeometry(force = false) {
+      const api = getHostApi();
+      const combinedW = measureNaturalLine1Widths();
+      const w2 = (!vp2El.classList.contains("hidden") && line2El) ? line2El.offsetWidth : 0;
+      const fixedW = getFixedModulesTotalWidth(true);
+      const neededW = Math.max(76, Math.ceil(fixedW + Math.max(combinedW, w2) + 20));
+
+      if (!api || !api.update_layout) {
+        updateSquashHideLayout();
+        evaluateSplit73ModeAndMasks();
+        return;
+      }
+      const simW = tbSettings.debugSimCenterEnabled ? Number(tbSettings.debugSimCenterWidth || 0) : 0;
+      const monId = tbSettings.tbMonitorId || "PRIMARY";
+      const posVal = tbSettings.tbPos || "right";
+      const wMode = tbSettings.tbWidthMode || "dynamic";
+      const lMargin = Number(tbSettings.tbLeftMargin ?? 16);
+      const rMargin = Number(tbSettings.tbRightMargin ?? 16);
+      const maxW = Number(tbSettings.tbMaxWidth ?? 440);
+
+      const layoutKey = `${monId}|${posVal}|${wMode}|${lMargin}|${rMargin}|${maxW}|${neededW}|${simW}`;
+      if (!force && layoutKey === _lastSyncLayoutKey) {
+        return;
+      }
+      _lastSyncLayoutKey = layoutKey;
+
+      try {
+        const res = await api.update_layout(
+          monId,
+          posVal,
+          wMode,
+          lMargin,
+          rMargin,
+          maxW,
+          neededW,
+          simW
+        );
+        if (res) window.onBackendTaskbarMetricsChanged(res);
+      } catch (e) {}
+    }
+
+    let _lastBackendMonitorKey = "";
+    let _lastTaskbarDpr = window.devicePixelRatio || 1;
+    let _layoutPassRaf = 0;
+
+    function queueTaskbarLayoutPass(needRefreshMeta = false) {
+      if (needRefreshMeta) queueTaskbarLayoutPass._needMeta = true;
+      if (_layoutPassRaf) return;
+      _layoutPassRaf = requestAnimationFrame(() => {
+        _layoutPassRaf = 0;
+        const doMeta = Boolean(queueTaskbarLayoutPass._needMeta);
+        queueTaskbarLayoutPass._needMeta = false;
+        if (doMeta && typeof refreshMetaDisplay === "function") {
+          refreshMetaDisplay(false);
+        } else {
+          updateSquashHideLayout();
+          evaluateSplit73ModeAndMasks();
+          schedulePostLayoutStabilize();
+        }
+      });
+    }
+
+    window.onBackendTaskbarMetricsChanged = (res) => {
+      if (!res) return;
+      lastBackendReport = res;
+      const monKey = `${res.dpiScale || ""}|${Array.isArray(res.monitorRect) ? res.monitorRect.join(",") : ""}`;
+      const monitorChanged = (monKey !== _lastBackendMonitorKey);
+      _lastBackendMonitorKey = monKey;
+
+      const curDpr = window.devicePixelRatio || 1;
+      const dprChanged = Math.abs(curDpr - _lastTaskbarDpr) > 0.01;
+      _lastTaskbarDpr = curDpr;
+
+      let widthChanged = false;
+      if (typeof res.allocatedWidth === "number" && res.allocatedWidth > 0) {
+        const prevW = backendAllocatedCssW;
+        backendAllocatedCssW = res.allocatedWidth;
+        widthChanged = (prevW !== backendAllocatedCssW);
+      }
+
+      if (typeof res.isTaskbarLight === "boolean") {
+        state.isTaskbarLight = res.isTaskbarLight;
+        document.body.classList.toggle("tb-theme-light", state.isTaskbarLight);
+      }
+      document.body.classList.toggle("squeezed-hidden", Boolean(res.squeezedHidden));
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "taskbar_status_report",
+          currentLineWidth: res.currentLineWidth || 0,
+          allocatedWidth: res.allocatedWidth || 0,
+          status: res.status || "全显示",
+          pos: res.pos || (typeof tbSettings !== "undefined" && tbSettings.tbPos) || "right",
+          appsLeft: res.appsLeft,
+          appsRight: res.appsRight,
+          trayLeft: res.trayLeft
+        }));
+      }
+
+      queueTaskbarLayoutPass(monitorChanged || dprChanged || widthChanged);
+    };
+
+    setInterval(() => {
+      if (lastBackendReport && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "taskbar_status_report",
+          currentLineWidth: lastBackendReport.currentLineWidth || 0,
+          allocatedWidth: lastBackendReport.allocatedWidth || 0,
+          status: lastBackendReport.status || "全显示",
+          pos: lastBackendReport.pos || (typeof tbSettings !== "undefined" && tbSettings.tbPos) || "right",
+          appsLeft: lastBackendReport.appsLeft,
+          appsRight: lastBackendReport.appsRight,
+          trayLeft: lastBackendReport.trayLeft
+        }));
+      }
+    }, 600);
+
+    window.__onTaskbarDisplayChanged = () => {
+      _lastTaskbarDpr = window.devicePixelRatio || 1;
+      _lastSyncLayoutKey = "";
+      queueTaskbarLayoutPass(true);
+      requestAnimationFrame(() => {
+        if (typeof syncWindowGeometry === "function") syncWindowGeometry(true);
+      });
+    };
+
+    window.addEventListener("resize", () => {
+      const curDpr = window.devicePixelRatio || 1;
+      const dprChanged = Math.abs(curDpr - _lastTaskbarDpr) > 0.01;
+      _lastTaskbarDpr = curDpr;
+      queueTaskbarLayoutPass(dprChanged);
+    });
+
+    function getProgramAccentRgb() {
+      const s = tbSettings || {};
+      if (s.settingsAccentMode === "custom" && s.settingsCustomAccent) {
+        return hexToRgbString(s.settingsCustomAccent);
+      } else if (s.settingsAccentMode === "cover") {
+        return state.coverThemeRgb || state.themeRgb || "96, 205, 255";
+      } else if (state.programAccentRgb) {
+        return state.programAccentRgb;
+      } else if (window.__thefen_system_accent) {
+        return hexToRgbString(window.__thefen_system_accent);
+      } else if (s.accentHex) {
+        return hexToRgbString(s.accentHex);
+      }
+      return state.coverThemeRgb || state.themeRgb || "96, 205, 255";
+    }
+
+    function applyTaskbarSettings(rebuildDom = false, changedKey = "") {
+      document.body.classList.toggle("debug-wireframe", Boolean(tbSettings.debugShowWireframe));
+      const root = document.documentElement;
+      const s = tbSettings;
+
+      root.style.setProperty("--tb-font-size", `${s.tbFontSize || 16}px`);
+      root.style.setProperty("--tb-sec-size", `${s.tbSecFontSize || 12}px`);
+      root.style.setProperty("--tb-font-weight", `${s.tbFontWeight || 600}`);
+      root.style.setProperty("--tb-line-gap", `${s.tbLineGap ?? 2}px`);
+
+      root.style.setProperty("--tb-cover-size", `${s.tbCoverSize || 26}px`);
+      root.style.setProperty("--tb-title-size", `${s.tbTitleSize || 13}px`);
+      root.style.setProperty("--tb-artist-size", `${s.tbArtistSize || 11}px`);
+      root.style.setProperty("--tb-title-weight", `${s.tbTitleWeight || 700}`);
+      root.style.setProperty("--tb-title-ls", `${s.tbTitleLs ?? 0}px`);
+      root.style.setProperty("--tb-artist-ls", `${s.tbArtistLs ?? 0}px`);
+      root.style.setProperty("--tb-font-weight", `${s.tbFontWeight || 600}`);
+      root.style.setProperty("--tb-sec-weight", `${s.tbSecFontWeight || 500}`);
+      root.style.setProperty("--tb-line1-ls", `${s.tbLetterSpacing ?? 0.5}px`);
+      root.style.setProperty("--tb-line2-ls", `${s.tbSecLetterSpacing ?? 0}px`);
+      root.style.setProperty("--tb-artist-weight", `${s.tbArtistWeight || 500}`);
+      root.style.setProperty("--tb-meta-gap", `${s.tbMetaGap ?? 4}px`);
+      root.style.setProperty("--tb-meta-max-w", `${s.tbMetaMaxWidth || 135}px`);
+
+if (s.tbFontFamily && String(s.tbFontFamily).trim()) {
+        root.style.setProperty("--tb-font-family", `"${s.tbFontFamily}", "Microsoft YaHei", sans-serif`);
+      } else {
+        root.style.removeProperty("--tb-font-family");
+      }
+
+      const metaGlowScale = (s.tbMetaGlowSize ?? 60) / 100;
+      root.style.setProperty("--tb-meta-glow-r1", `${(8 * metaGlowScale).toFixed(1)}px`);
+      root.style.setProperty("--tb-meta-glow-r2", `${(16 * metaGlowScale).toFixed(1)}px`);
+      root.style.setProperty("--tb-meta-glow-alpha", metaGlowScale > 0.02 ? Math.min(0.9, metaGlowScale * 0.65).toFixed(2) : "0");
+
+      root.style.setProperty("--tb-ctrl-size", `${s.tbCtrlSize || 26}px`);
+      root.style.setProperty("--tb-ctrl-gap", `${s.tbCtrlGap ?? 3}px`);
+
+      const strokeW = s.tbCoverStrokeEnabled ? Number(s.tbCoverStrokeWidth ?? 2) : 0;
+      root.style.setProperty("--tb-cover-stroke-w", `${strokeW}px`);
+      let strokeRgb = state.coverThemeRgb || state.themeRgb || "96, 205, 255";
+      if (s.tbCoverStrokeColorMode === "text") {
+        if (s.tbColorMode === "theme") strokeRgb = state.coverThemeRgb || state.themeRgb || "96, 205, 255";
+        else if (s.tbColorMode === "custom") strokeRgb = hexToRgbString(s.tbCustomColor);
+        else strokeRgb = state.isTaskbarLight ? "24, 24, 30" : "255, 255, 255";
+      } else if (s.tbCoverStrokeColorMode === "accent") {
+        strokeRgb = getProgramAccentRgb();
+      } else if (s.tbCoverStrokeColorMode === "custom") {
+        strokeRgb = hexToRgbString(s.tbCoverStrokeCustomColor || "#60cdff");
+      } else {
+        strokeRgb = state.coverThemeRgb || state.themeRgb || "96, 205, 255";
+      }
+
+      // 任务栏歌词曲绘对比度智能反色：当主题色/描边色接近任务栏背景色时智能变为任务栏背景色反色
+      if (s.tbCoverSmartInvert !== false) {
+        const parts = String(strokeRgb).split(",").map(v => parseInt(v.trim(), 10) || 0);
+        const lum = 0.299 * (parts[0] ?? 255) + 0.587 * (parts[1] ?? 255) + 0.114 * (parts[2] ?? 255);
+        if (state.isTaskbarLight && lum > 175) {
+          strokeRgb = "24, 24, 30";
+        } else if (!state.isTaskbarLight && lum < 85) {
+          strokeRgb = "255, 255, 255";
+        }
+      }
+      root.style.setProperty("--tb-cover-stroke-color", `rgba(${strokeRgb}, 0.92)`);
+      root.style.setProperty("--tb-ctrl-bg-pad", `${s.tbCtrlBgPad ?? 0}px`);
+      root.style.setProperty("--tb-ctrl-radius", s.tbCtrlBgShape === "rounded" ? "6px" : "9999px");
+
+      const glowScale = (s.tbGlowSize ?? 80) / 100;
+      root.style.setProperty("--tb-glow-r1", `${(10 * glowScale).toFixed(1)}px`);
+      root.style.setProperty("--tb-glow-r2", `${(20 * glowScale).toFixed(1)}px`);
+
+      const speedFactor = Math.max(0.3, (s.tbAnimSpeed || 100) / 100);
+      root.style.setProperty("--tb-switch-dur", `${(0.42 / speedFactor).toFixed(2)}s`);
+      const bounceOvershoot = 1 + ((s.tbSpringBounce ?? 30) / 100) * 0.4;
+      root.style.setProperty("--tb-spring", `cubic-bezier(0.22, ${bounceOvershoot.toFixed(2)}, 0.36, 1)`);
+
+      document.body.classList.toggle("color-mode-white", s.tbColorMode === "white");
+      let colorRgb = state.isTaskbarLight ? "24, 24, 30" : "255, 255, 255";
+      if (s.tbColorMode === "theme") colorRgb = state.themeRgb || "96, 205, 255";
+      else if (s.tbColorMode === "custom") colorRgb = hexToRgbString(s.tbCustomColor);
+      root.style.setProperty("--tb-color-rgb", colorRgb);
+
+      stageEl.classList.toggle("align-right", s.tbPos !== "left");
+      stageEl.classList.toggle("align-left", s.tbPos === "left");
+
+      coverWrapEl.classList.toggle("hidden", !s.tbShowCover);
+      if (changedKey === "tbCoverQuality" || changedKey === "tbCoverSize") {
+        applyCoverWithQuality(state.rawCover);
+      }
+
+      const anyBtn = Boolean(s.tbShowControls && (s.tbShowBtnPrev || s.tbShowBtnToggle || s.tbShowBtnNext || s.tbShowBtnRepeat));
+      controlsWrapEl.classList.toggle("hidden", !anyBtn);
+      document.getElementById("tb-btn-prev")?.classList.toggle("hidden", !s.tbShowBtnPrev);
+      document.getElementById("tb-btn-toggle")?.classList.toggle("hidden", !s.tbShowBtnToggle);
+      document.getElementById("tb-btn-next")?.classList.toggle("hidden", !s.tbShowBtnNext);
+      document.getElementById("tb-btn-repeat")?.classList.toggle("hidden", !s.tbShowBtnRepeat);
+      updateRepeatIconUI();
+
+      specWrapEl.classList.toggle("hidden", !s.tbShowVisualizer);
+
+      refreshMetaDisplay(false);
+
+      if (rebuildDom) buildCurrentLyricDOM(false);
+      else syncWindowGeometry();
+      reportHitZonesToBackend();
+    }
+
+    function sendCmd(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "cmd", payload }));
+      }
+    }
+
+    document.getElementById("tb-btn-prev").onclick = (e) => {
+      triggerButtonAnim(e.currentTarget, "anim-prev");
+      sendCmd({ action: "prev" });
+    };
+    document.getElementById("tb-btn-toggle").onclick = () => {
+      applyPlayPauseUI(!state.isPlaying);
+      sendCmd({ action: "toggle" });
+    };
+    document.getElementById("tb-btn-next").onclick = (e) => {
+      triggerButtonAnim(e.currentTarget, "anim-next");
+      sendCmd({ action: "next" });
+    };
+    document.getElementById("tb-btn-repeat").onclick = (e) => {
+      if (state.canChangeMode === false) return;
+      const isSpotify = Boolean(state.app && state.app.toLowerCase().includes("spotify"));
+      const nextMap = isSpotify
+        ? { "repeat-all": "repeat-one", "repeat-one": "shuffle", "shuffle": "repeat-all", "sequential": "repeat-all" }
+        : { "repeat-all": "repeat-one", "repeat-one": "shuffle", "shuffle": "sequential", "sequential": "repeat-all" };
+      tbSettings.playOrderMode = nextMap[tbSettings.playOrderMode] || "repeat-all";
+      triggerButtonAnim(e.currentTarget, tbSettings.playOrderMode === "shuffle" ? "anim-shuffle" : "anim-repeat");
+      updateRepeatIconUI();
+      sendCmd({ action: "mode", mode: tbSettings.playOrderMode });
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "field_update", key: "playOrderMode", value: tbSettings.playOrderMode, sender: "taskbar" }));
+      }
+    };
+
+    function parseLyrics(yrc, lrc, trans) {
+      // 伪纯音乐拦截：开启开关时，若歌词 <= 4 句且含“纯音乐/请欣赏/无填词”等字样，直接当纯音乐返回空数组
+      if (tbSettings.filterPseudoInstrumentalLyrics !== false) {
+        const rawCheck = (lrc || yrc || "").replace(/\[\d+[:,]\d+(?:\.\d+)?\]/g, "").replace(/\(\d+,\d+,\d+\)/g, "");
+        const validLines = rawCheck.split("\n").map(s => s.trim()).filter(Boolean);
+        if (validLines.length > 0 && validLines.length <= 4) {
+          const joined = validLines.join("");
+          if (/纯音乐|请欣赏|Instrumental|没有填词|暂无歌词|作词\s*[:：]\s*无/i.test(joined)) {
+            return [];
+          }
+        }
+      }
+      const transList = [];
+      if (trans) {
+        const tReg = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)/;
+        trans.split("\n").forEach(l => {
+          const m = l.match(tReg);
+          if (m && m[4].trim()) {
+            const min = parseInt(m[1], 10), sec = parseInt(m[2], 10);
+            const frac = m[3] ? (m[3].length === 1 ? parseInt(m[3], 10) * 100 : (m[3].length === 2 ? parseInt(m[3], 10) * 10 : parseInt(m[3], 10))) : 0;
+            transList.push({ ms: min * 60000 + sec * 1000 + frac, text: m[4].trim() });
+          }
+        });
+      }
+      const findClosestTrans = (startMs) => {
+        let best = "", minDiff = 2400;
+        for (let i = 0; i < transList.length; i++) {
+          const d = Math.abs(transList[i].ms - startMs);
+          if (d < minDiff) { minDiff = d; best = transList[i].text; }
+        }
+        return best;
+      };
+
+      if (yrc && yrc.includes("](")) {
+        const lines = [];
+        const reg = /\((\d+),(\d+),\d+\)([^(]+)/g;
+        yrc.split("\n").forEach(raw => {
+          const m = raw.match(/^\[(\d+),(\d+)\](.*)/);
+          if (m) {
+            const st = parseInt(m[1], 10), words = [];
+            let wm;
+            while ((wm = reg.exec(m[3])) !== null) {
+              words.push({ start: parseInt(wm[1], 10), dur: Math.max(40, parseInt(wm[2], 10)), text: wm[3] });
+            }
+            if (words.length > 0) lines.push({ start: st, words, trans: findClosestTrans(st) });
+          }
+        });
+        if (lines.length > 0) return lines;
+      }
+
+      const timeTagGlobalRe = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+      const parsed = [];
+      (lrc || "").split("\n").forEach(l => {
+        const text = l.replace(timeTagGlobalRe, "").replace(/\[.*?\]/g, "").trim();
+        if (!text) return;
+        let m;
+        timeTagGlobalRe.lastIndex = 0;
+        while ((m = timeTagGlobalRe.exec(l)) !== null) {
+          const min = parseInt(m[1], 10), sec = parseInt(m[2], 10);
+          const frac = m[3] ? (m[3].length === 1 ? parseInt(m[3], 10) * 100 : (m[3].length === 2 ? parseInt(m[3], 10) * 10 : parseInt(m[3], 10))) : 0;
+          parsed.push({ start: min * 60000 + sec * 1000 + frac, text });
+        }
+      });
+      parsed.sort((a, b) => a.start - b.start);
+      return parsed.map((item, i) => {
+        const next = parsed[i + 1];
+        const totalDur = next ? Math.max(600, next.start - item.start) : 4000;
+        const rawTokens = item.text.match(/[a-zA-Z0-9']+[,\.!?;:'"”’\)\]]*\s*|[\u4e00-\u9fa5][，。！？；：、”’）》】]*|\S+\s*/g) || [item.text];
+        const tokenDur = totalDur / Math.max(1, rawTokens.length);
+        const words = rawTokens.map((tk, cIdx) => ({
+          start: Math.round(item.start + cIdx * tokenDur),
+          dur: Math.max(40, Math.round(tokenDur)),
+          text: tk
+        }));
+        return { start: item.start, words, trans: findClosestTrans(item.start) };
+      });
+    }
+
+    function buildCurrentLyricDOM(animate = true) {
+      row1El.classList.remove("split-73-active");
+      vp1TransEl.classList.add("hidden");
+      vp1El.style.removeProperty("flex");
+      vp1El.style.removeProperty("max-width");
+      vp1TransEl.style.removeProperty("flex");
+      vp1TransEl.style.removeProperty("max-width");
+
+      line1El.innerHTML = "";
+      line1TransEl.textContent = "";
+      line1El.style.transform = "translate3d(0,0,0)";
+      line1TransEl.style.transform = "translate3d(0,0,0)";
+      line2El.style.transform = "translate3d(0,0,0)";
+      currentShiftX1 = 0; targetShiftX1 = 0;
+      currentShiftX1Trans = 0; targetShiftX1Trans = 0;
+      currentShiftX2 = 0; targetShiftX2 = 0;
+      wordSpans = [];
+      currentHasInlineTrans = false;
+
+      const isSingle = tbSettings.tbLineMode === "single";
+      const inlineTrans = Boolean(tbSettings.tbInlineTrans);
+
+      line1El.querySelectorAll(".tb-fallback-clone, .tb-fallback-gap").forEach(n => n.remove());
+      line2El.querySelectorAll(".tb-fallback-clone, .tb-fallback-gap").forEach(n => n.remove());
+      line1El.classList.remove("is-looping");
+      line2El.classList.remove("is-looping");
+      line1El._fallbackOffset = 0;
+      line2El._fallbackOffset = 0;
+
+      if (!state.lines || state.lines.length === 0) {
+        line1El.textContent = (inlineTrans && isSingle && state.artist)
+          ? `${state.title || "Aura Prism"} · ${state.artist}`
+          : (state.title || "Aura Prism");
+        line2El.textContent = state.artist || "";
+        vp2El.classList.toggle("hidden", isSingle || !state.artist);
+        syncWindowGeometry();
+        setupFallbackMarquee();
+        return;
+      }
+
+      const idx = Math.max(0, state.activeLineIdx);
+      const cur = state.lines[idx];
+      if (!cur) return;
+
+      cur.words.forEach(w => {
+        const span = document.createElement("span");
+        span.className = "tb-word";
+        span.innerHTML = `<span class="tb-word-glow">${w.text}</span><span class="tb-word-base">${w.text}</span><span class="tb-word-fill">${w.text}</span>`;
+        line1El.appendChild(span);
+        wordSpans.push(span);
+      });
+
+      if (inlineTrans && cur.trans) {
+        currentHasInlineTrans = true;
+        const inlineSpan = document.createElement("span");
+        inlineSpan.className = "tb-inline-trans";
+        inlineSpan.textContent = ` ${cur.trans}`;
+        line1El.appendChild(inlineSpan);
+        line1TransEl.textContent = cur.trans;
+      }
+
+      const showTrans = (!inlineTrans && tbSettings.tbSecondLineContent !== "next");
+      const next = state.lines[idx + 1];
+      const nextText = next ? next.words.map(x => x.text).join("") : "";
+      const secText = inlineTrans ? nextText : (showTrans ? (cur.trans || nextText) : (nextText || cur.trans));
+      line2El.innerHTML = "";
+
+      if (inlineTrans && tbSettings.tbSecInlineTrans !== false && next && next.trans) {
+        const lyricSpan = document.createElement("span");
+        lyricSpan.className = "tb-sec-lyric-part";
+        lyricSpan.style.cssText = "display:inline-block; vertical-align:baseline; overflow:hidden; white-space:pre;";
+        lyricSpan.textContent = secText;
+
+        const secTransSpan = document.createElement("span");
+        secTransSpan.className = "tb-inline-trans tb-sec-trans-part";
+        secTransSpan.style.cssText = "display:inline-block; vertical-align:baseline; overflow:hidden; white-space:pre;";
+        secTransSpan.textContent = ` ${next.trans}`;
+
+        line2El.appendChild(lyricSpan);
+        line2El.appendChild(secTransSpan);
+      } else {
+        line2El.textContent = secText;
+      }
+      vp2El.classList.toggle("hidden", isSingle || !secText);
+
+      if (animate && tbSettings.tbFancySwitch) {
+        const animCls = tbSettings.tbSwitchDir === "lr" ? "anim-tb-lr" : "anim-tb-ud";
+
+        [row1El, vp2El].forEach(el => {
+          el.classList.remove("anim-tb-ud", "anim-tb-lr", "anim-tb-fade");
+          void el.offsetWidth;
+          el.classList.add(animCls);
+        });
+      }
+      syncWindowGeometry();
+    }
+
+    requestAnimationFrame(function loop(now) {
+      requestAnimationFrame(loop);
+      if (tbSettings.debugFpsLimitEnabled && tbSettings.debugFpsLimitMax > 0) {
+        const targetFps = Math.min(1024, Math.max(10, tbSettings.debugFpsLimitMax));
+        const minFrameInterval = 1000 / targetFps;
+        if (now - lastLoopPerf < minFrameInterval - 0.4) return;
+      }
+      const dtSec = Math.min(0.1, Math.max(0.001, (now - lastLoopPerf) / 1000));
+      lastLoopPerf = now;
+
+      stepMetaMarquee(dtSec);
+      renderSpectrum(now, dtSec);
+
+      let curMs = state.positionMs + (state.isPlaying ? (now - state.basePerfNow) : 0) + state.lyricOffsetMs;
+
+      if (state.lines.length === 0) {
+        if (line1El && line1El.classList.contains("is-looping")) {
+          const loopW = parseFloat(line1El.dataset.unitWidth || "0");
+          if (loopW > 10) {
+            const spd = Number(tbSettings.tbTitleMarqueeSpeed || tbSettings.tbMetaMarqueeSpeed || 24);
+            line1El._fallbackOffset = ((line1El._fallbackOffset || 0) + spd * dtSec) % loopW;
+            line1El.style.transform = `translate3d(${-line1El._fallbackOffset.toFixed(1)}px, 0, 0)`;
+            updateViewportGradualMask(vp1El, line1El._fallbackOffset, 9999);
+          }
+        }
+        if (line2El && !vp2El.classList.contains("hidden") && line2El.classList.contains("is-looping")) {
+          const loopW = parseFloat(line2El.dataset.unitWidth || "0");
+          if (loopW > 10) {
+            const spd = Number(tbSettings.tbArtistMarqueeSpeed || tbSettings.tbMetaMarqueeSpeed || 24);
+            line2El._fallbackOffset = ((line2El._fallbackOffset || 0) + spd * dtSec) % loopW;
+            line2El.style.transform = `translate3d(${-line2El._fallbackOffset.toFixed(1)}px, 0, 0)`;
+            updateViewportGradualMask(vp2El, line2El._fallbackOffset, 9999);
+          }
+        }
+      }
+
+      if (state.lines.length > 0) {
+        let idx = -1;
+        for (let i = 0; i < state.lines.length; i++) {
+          if (curMs >= state.lines[i].start) idx = i;
+          else break;
+        }
+        if (idx !== state.activeLineIdx) {
+          state.activeLineIdx = idx;
+          buildCurrentLyricDOM(true);
+        }
+
+        const cur = state.lines[Math.max(0, state.activeLineIdx)];
+        const speedFactor = Math.max(0.3, (tbSettings.tbAnimSpeed || 100) / 100);
+
+        if (cur && wordSpans.length > 0) {
+          let currentSungX = 0;
+          let totalCumulativeWordW = 0;
+          let sungCumulativeWordW = 0;
+
+          if (!wordSpans._metricsCached) {
+            for (let i = 0; i < wordSpans.length; i++) {
+              const sEl = wordSpans[i];
+              if (sEl) {
+                sEl._w = sEl.offsetWidth || 14;
+                sEl._l = sEl.offsetLeft || 0;
+              }
+            }
+            wordSpans._metricsCached = true;
+          }
+
+          cur.words.forEach((w, wi) => {
+            const sp = wordSpans[wi];
+            if (!sp) return;
+            const wWidth = sp._w || 14;
+            const wLeft = sp._l || 0;
+            totalCumulativeWordW += wWidth;
+
+            const effDur = Math.max(30, w.dur / speedFactor);
+            const p = (curMs - w.start) / effDur;
+            if (p <= 0) {
+              if (sp._pState !== 0) {
+                sp._pState = 0;
+                sp.style.setProperty("--p1", "0%");
+                sp.style.setProperty("--p2", "0%");
+                sp.style.setProperty("--glow-alpha", "0");
+              }
+            } else if (p >= 1) {
+              if (sp._pState !== 1) {
+                sp._pState = 1;
+                sp.style.setProperty("--p1", "100%");
+                sp.style.setProperty("--p2", "100%");
+                sp.style.setProperty("--glow-alpha", "0.85");
+              }
+              currentSungX = wLeft + wWidth;
+              sungCumulativeWordW += wWidth;
+            } else {
+              sp._pState = 2;
+              const easeP = 1 - Math.pow(1 - p, 2.2);
+              const p1 = easeP * 100;
+              const p2 = Math.min(100, p1 + 26);
+              sp.style.setProperty("--p1", `${p1.toFixed(1)}%`);
+              sp.style.setProperty("--p2", `${p2.toFixed(1)}%`);
+              sp.style.setProperty("--glow-alpha", (0.9 * easeP).toFixed(2));
+              currentSungX = wLeft + wWidth * easeP;
+              sungCumulativeWordW += wWidth * easeP;
+            }
+          });
+
+          const smoothFactor = 1 - Math.exp(-dtSec * 10);
+          const availW = getEffectiveTotalAvailWidth();
+          const combinedW = naturalMainWordsW + naturalInlineTransW;
+          const isOverflowing = combinedW > availW + 2;
+          const mode = tbSettings.tbInlineOverflowMode || "split";
+          // 100% 绑定当前逐字已唱宽度比例，绝不掺杂匀速时间
+          const progRatio = totalCumulativeWordW > 1 ? Math.max(0, Math.min(1, sungCumulativeWordW / totalCumulativeWordW)) : 0;
+
+          const shouldSplit73 = Boolean(
+            tbSettings.tbInlineTrans &&
+            currentHasInlineTrans &&
+            isOverflowing &&
+            mode === "split"
+          );
+
+          if (shouldSplit73 !== row1El.classList.contains("split-73-active")) {
+            evaluateSplit73ModeAndMasks();
+          }
+
+          if (shouldSplit73) {
+            const maxLeftW = Math.max(28, availW * 0.7 - 12);
+            const actualLeftW = Math.min(maxLeftW, naturalMainWordsW);
+            const isLeftShort = (naturalMainWordsW <= maxLeftW);
+
+            if (isLeftShort) {
+              vp1El.style.flex = "0 0 auto";
+              vp1El.style.maxWidth = `${actualLeftW + 14}px`;
+            } else {
+              vp1El.style.flex = "0 1 auto";
+              vp1El.style.maxWidth = `${maxLeftW}px`;
+            }
+
+            const rightAvailW = Math.max(20, availW - (isLeftShort ? (actualLeftW + 10) : maxLeftW) - 12);
+            const realVpLeftW = Math.max(20, (vp1El.clientWidth || maxLeftW) - 12);
+            const maxScrollLeft = naturalMainWordsW > realVpLeftW + 2 ? Math.max(0, naturalMainWordsW - realVpLeftW + 6) : 0;
+            if (maxScrollLeft > 2) {
+              targetShiftX1 = Math.max(0, Math.min(maxScrollLeft, currentSungX - realVpLeftW * 0.42));
+              currentShiftX1 += (targetShiftX1 - currentShiftX1) * smoothFactor;
+              if (Math.abs(targetShiftX1 - currentShiftX1) < 0.35) currentShiftX1 = targetShiftX1;
+              line1El.style.transform = `translate3d(${-currentShiftX1.toFixed(2)}px, 0, 0)`;
+            } else {
+              currentShiftX1 = 0; targetShiftX1 = 0;
+              line1El.style.transform = "translate3d(0, 0, 0)";
+            }
+            updateViewportGradualMask(vp1El, currentShiftX1, maxScrollLeft, 6, 18);
+
+            const transBoxW = Math.ceil(line1TransEl.scrollWidth || line1TransEl.offsetWidth || 0);
+            const realVpW = Math.max(20, (vp1TransEl.clientWidth || rightAvailW) - 12);
+            // 核心修复：精准计算滚动终点，配合提前到位的阅读节奏与自适应实心切割，确保最后一个字完整展现且绝不裁切半字
+            const maxScrollRight = transBoxW > realVpW + 2 ? Math.max(0, transBoxW - realVpW + 6) : 0;
+            if (maxScrollRight > 2) {
+              // 翻译在原句唱到 85% 时平滑提前到位，给用户充裕时间阅读整句，避免到末尾最后一刻还在移动导致裁切
+              const transProgRatio = Math.min(1, progRatio / 0.85);
+              const transFocusX = transProgRatio * maxScrollRight;
+              targetShiftX1Trans = Math.max(0, Math.min(maxScrollRight, transFocusX));
+              currentShiftX1Trans += (targetShiftX1Trans - currentShiftX1Trans) * smoothFactor;
+              if (Math.abs(targetShiftX1Trans - currentShiftX1Trans) < 0.35) currentShiftX1Trans = targetShiftX1Trans;
+              line1TransEl.style.transform = `translate3d(${-currentShiftX1Trans.toFixed(2)}px, 0, 0)`;
+            } else {
+              currentShiftX1Trans = 0; targetShiftX1Trans = 0;
+              line1TransEl.style.transform = "translate3d(0, 0, 0)";
+            }
+            updateViewportGradualMask(vp1TransEl, currentShiftX1Trans, maxScrollRight, 6, 16);
+          } else {
+            const totalW1 = Math.ceil(Math.max(combinedW, line1El.scrollWidth || 0));
+            const realAvail1 = Math.max(20, (vp1El.clientWidth > 56 ? vp1El.clientWidth - 56 : availW));
+            const visualOverflow1 = totalW1 > realAvail1 + 2 ? Math.max(0, totalW1 - realAvail1 + 6) : 0;
+
+            if (visualOverflow1 > 2) {
+              if (tbSettings.tbInlineTrans && currentHasInlineTrans && mode === "lyric_end") {
+                const maxLyricScroll = naturalMainWordsW > realAvail1 + 2 ? Math.max(0, naturalMainWordsW - realAvail1 + 6) : 0;
+                targetShiftX1 = Math.max(0, Math.min(maxLyricScroll, currentSungX - realAvail1 * 0.42));
+              } else if (tbSettings.tbInlineTrans && currentHasInlineTrans && mode === "full") {
+                const fullFocusX = currentSungX + progRatio * naturalInlineTransW;
+                targetShiftX1 = Math.max(0, Math.min(visualOverflow1, fullFocusX - realAvail1 * 0.42));
+              } else {
+                targetShiftX1 = Math.max(0, Math.min(visualOverflow1, currentSungX - realAvail1 * 0.42));
+              }
+              currentShiftX1 += (targetShiftX1 - currentShiftX1) * smoothFactor;
+              if (Math.abs(targetShiftX1 - currentShiftX1) < 0.35) currentShiftX1 = targetShiftX1;
+              line1El.style.transform = `translate3d(${-currentShiftX1.toFixed(2)}px, 0, 0)`;
+            } else {
+              currentShiftX1 = 0; targetShiftX1 = 0;
+              line1El.style.transform = "translate3d(0, 0, 0)";
+            }
+            updateViewportGradualMask(vp1El, currentShiftX1, visualOverflow1, 28, 24);
+          }
+
+          const totalW2 = Math.ceil(Math.max(line2El.scrollWidth || 0, line2El.offsetWidth || 0));
+          const realAvail2 = Math.max(20, (vp2El.clientWidth > 56 ? vp2El.clientWidth - 56 : availW));
+          const maxScroll2 = totalW2 > realAvail2 + 2 ? Math.max(0, totalW2 - realAvail2 + 6) : 0;
+          const isSecondLineNext = Boolean(tbSettings.tbInlineTrans || tbSettings.tbSecondLineContent === "next" || !cur.trans);
+
+          if (isSecondLineNext || !state.isPlaying) {
+            // 第二行是下一句歌词，或者未播放状态下：严格静止展示开头，绝不提前滚动！
+            currentShiftX2 = 0;
+            targetShiftX2 = 0;
+            line2El.style.transform = "translate3d(0, 0, 0)";
+          } else if (maxScroll2 > 2 && !vp2El.classList.contains("hidden")) {
+            // 第二行是当前句的独立翻译：严格跟随逐字演唱进度 (progRatio) 动态滚动
+            const transFocusX2 = progRatio * totalW2;
+            targetShiftX2 = Math.max(0, Math.min(maxScroll2, transFocusX2 - availW * 0.42));
+            currentShiftX2 += (targetShiftX2 - currentShiftX2) * smoothFactor;
+            if (Math.abs(targetShiftX2 - currentShiftX2) < 0.35) currentShiftX2 = targetShiftX2;
+            line2El.style.transform = `translate3d(${-currentShiftX2.toFixed(2)}px, 0, 0)`;
+            updateViewportGradualMask(vp2El, currentShiftX2, maxScroll2, 28, 24);
+          } else {
+            currentShiftX2 = 0;
+            targetShiftX2 = 0;
+            line2El.style.transform = "translate3d(0, 0, 0)";
+            updateViewportGradualMask(vp2El, 0, maxScroll2, 28, 24);
+          }
+        }
+      }
+    });
+
+    let lastWsMessageTime = Date.now();
+    function connect() {
+      try {
+        if (ws && ws.readyState === WebSocket.OPEN) return;
+      } catch(_) {}
+      ws = new WebSocket("ws://127.0.0.1:38765");
+      ws.onopen = () => {
+        lastWsMessageTime = Date.now();
+        ws.send(JSON.stringify({ type: "request_sync" }));
+      };
+      ws.onmessage = (ev) => {
+        lastWsMessageTime = Date.now();
+        try {
+          const d = JSON.parse(ev.data);
+          if (!d) return;
+
+          if (d.key === "lyricOffsetMs" || d.key === "lyricOffset") {
+            state.lyricOffsetMs = Number(d.value) || 0;
+            return;
+          }
+
+          if ((d.type === "field_sync" || d.type === "live_preview") && d.key) {
+            if (d.key === "tbEnabled" && !d.value) {
+              getHostApi()?.close_process?.();
+              return;
+            }
+            tbSettings[d.key] = d.value;
+            applyTaskbarSettings(["tbLineMode", "tbSecondLineContent", "tbInlineTrans", "tbInlineOverflowMode"].includes(d.key), d.key);
+            return;
+          }
+          
+          if (d.type === "lyric_offset" || typeof d.offset_ms === "number") {
+            state.lyricOffsetMs = Number(d.offset_ms ?? d.lyricOffsetMs) || 0;
+            return;
+          }
+
+          if (d.type === "play_mode_sync" && d.mode) {
+            tbSettings.playOrderMode = d.mode;
+            updateRepeatIconUI();
+            return;
+          }
+
+          if (d.type === "theme_sync" && d.themeRgb) {
+            state.coverThemeRgb = d.themeRgb;
+            state.themeRgb = d.themeRgb;
+            applyTaskbarSettings(false);
+            return;
+          }
+
+          if (d.type === "native_spectrum" && d.csv) {
+            window.onNativeSpectrum && window.onNativeSpectrum(d.csv);
+            return;
+          }
+
+          if (d.type === "app_theme_sync" && d.themeRgb) {
+            state.programAccentRgb = d.themeRgb;
+            applyTaskbarSettings(false);
+            return;
+          }
+
+          if (d.type === "settings_sync" || d.type === "settings_update") {
+            if (d.settings) {
+              if (d.settings.tbEnabled === false) {
+                getHostApi()?.close_process?.();
+                return;
+              }
+              tbSettings = { ...tbSettings, ...d.settings };
+            }
+            if (typeof d.lyricOffsetMs === "number") state.lyricOffsetMs = d.lyricOffsetMs;
+            if (d.themeRgb && !state.coverThemeRgb) state.themeRgb = d.themeRgb;
+            applyTaskbarSettings(true);
+            return;
+          }
+
+          if (d.active !== undefined) {
+            if (!d.active) {
+              if (state.active || (state.lines && state.lines.length > 0) || state.artist !== "等待音乐播放...") {
+                state.active = false;
+                state.isPlaying = false;
+                state.canChangeMode = false;
+                state.title = "Aura Prism";
+                state.artist = "等待音乐播放...";
+                state.lines = [];
+                state.activeLineIdx = -1;
+                state.positionMs = 0;
+                state.rawYrc = "";
+                state.rawLrc = "";
+                applyPlayPauseUI(false);
+                updateRepeatIconUI();
+                const customDefaultCover = tbSettings._customDefaultCoverB64 || DEFAULT_COVER_SVG;
+                state.rawCover = customDefaultCover;
+                applyCoverWithQuality(customDefaultCover);
+                refreshMetaDisplay(false);
+                buildCurrentLyricDOM(false);
+                window.resetTaskbarLyricRelay?.();
+              }
+              return;
+            }
+            state.active = true;
+            state.canChangeMode = Boolean(d.can_change_mode);
+            updateRepeatIconUI();
+            const changed = (d.title !== state.title || d.artist !== state.artist);
+            state.title = d.title || "未知曲目";
+            state.artist = d.artist || "";
+            applyPlayPauseUI(Boolean(d.is_playing));
+            const incomingPos = d.position_ms || 0;
+            if (changed || !d.is_playing || state.positionMs <= 0) {
+              state.positionMs = incomingPos;
+              state.basePerfNow = performance.now();
+            } else if (incomingPos > 0) {
+              const estMs = state.positionMs + (performance.now() - state.basePerfNow);
+              const diff = incomingPos - estMs;
+              if (diff >= -350 && diff < 800) {
+                if (diff > 50) state.positionMs += diff * 0.15;
+              } else if (diff >= -1200 && diff < -350) {
+                state.positionMs += diff * 0.35;
+              } else {
+                state.positionMs = incomingPos;
+                state.basePerfNow = performance.now();
+              }
+            }
+
+            // 优先使用 thefen_assets/default_cover.png 的 Base64 或相对路径
+            const customDefaultCover = tbSettings._customDefaultCoverB64 || DEFAULT_COVER_SVG;
+            let targetCoverImg = d.cover || d.smtc_cover;
+            if (!targetCoverImg || d.is_podcast || d.is_non_music_app) {
+              targetCoverImg = customDefaultCover;
+            }
+            const newCover = targetCoverImg;
+            if (newCover !== state.rawCover) {
+              state.rawCover = newCover;
+              applyCoverWithQuality(newCover);
+            }
+
+            if (changed) {
+              refreshMetaDisplay(true);
+            }
+
+            const newLines = parseLyrics(d.yrc, d.lrc, d.tlyric || "");
+            const lyricsChanged = (d.yrc !== state.rawYrc || d.lrc !== state.rawLrc);
+            if (changed || lyricsChanged) {
+              state.rawYrc = d.yrc;
+              state.rawLrc = d.lrc;
+              state.lines = newLines;
+              state.activeLineIdx = -1;
+              buildCurrentLyricDOM(true);
+            }
+          }
+        } catch (e) {}
+      };
+      ws.onclose = () => setTimeout(connect, 1500);
+    }
+
+    // 防卡死心跳看门狗：如果超过 4.5 秒没有收到主程序的广播数据，主动重新建立 WebSocket 连接并同步状态
+    setInterval(() => {
+      if (ws) {
+        if (ws.readyState === WebSocket.OPEN) {
+          if (Date.now() - lastWsMessageTime > 4500) {
+            try { ws.close(); } catch(_) {}
+          }
+        } else if (ws.readyState === WebSocket.CLOSED) {
+          connect();
+        }
+      } else {
+        connect();
+      }
+    }, 2000);
+
+    window.addEventListener("pywebviewready", () => {
+      syncWindowGeometry();
+      reportHitZonesToBackend();
+      setTimeout(reportHitZonesToBackend, 400);
+      setTimeout(reportHitZonesToBackend, 1000);
+    });
+    window.addEventListener("DOMContentLoaded", () => {
+      reportHitZonesToBackend();
+      setTimeout(reportHitZonesToBackend, 350);
+    });
+    connect();
+  </script>
+  <style>
+  /* 1. 第一行与第二行行内翻译独立字号、粗细、字间距 */
+  .tb-inline-trans, #tb-line-1-trans {
+    font-size: var(--tb-inline-trans-size, 14px) !important;
+    font-weight: var(--tb-inline-trans-weight, 500) !important;
+    letter-spacing: var(--tb-inline-trans-ls, 0px) !important;
+  }
+  #tb-line-2 .tb-inline-trans, .tb-sec-inline-trans {
+    font-size: var(--tb-sec-inline-trans-size, 11px) !important;
+    font-weight: var(--tb-sec-inline-trans-weight, 500) !important;
+    letter-spacing: var(--tb-sec-inline-trans-ls, 0px) !important;
+  }
+
+  /* 2. 歌词区域隐藏控制 */
+  body.tb-hide-lyrics-area #tb-lyrics-box {
+    display: none !important;
+  }
+
+  /* 3. 双行三行交替动画（挂在外层容器上，绝不锁死内层横向滚动） */
+  #tb-lyrics-box {
+    position: relative;
+    overflow: visible !important;
+  }
+  @keyframes tbPrevLineExitUp {
+    0% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0) scale(1); }
+    100% { opacity: 0; filter: blur(4px); transform: translate3d(0, -115%, 0) scale(0.92); }
+  }
+  @keyframes tbLine2PromoteTo1 {
+    0% { opacity: 0.68; filter: blur(0.8px); transform: translate3d(0, calc(100% + var(--tb-line-gap, 2px)), 0) scale(var(--tb-sec-to-main-ratio, 0.75)); }
+    100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes tbLine3EnterFromBottom {
+    0% { opacity: 0; filter: blur(4px); transform: translate3d(0, 115%, 0) scale(0.92); }
+    100% { opacity: 1; filter: blur(0px); transform: translate3d(0, 0, 0) scale(1); }
+  }
+
+  .tb-ghost-exit-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2px;
+    width: 100%;
+    display: flex;
+    justify-content: flex-start;
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+    font-size: var(--tb-font-size);
+    font-weight: var(--tb-font-weight);
+    letter-spacing: var(--tb-line1-ls, 0.5px);
+    color: rgba(var(--tb-color-rgb), 0.92);
+    transform-origin: left top;
+    animation: tbPrevLineExitUp var(--tb-lyric-switch-dur, 0.48s) var(--tb-lyric-spring, cubic-bezier(0.22, 1.32, 0.36, 1)) forwards;
+  }
+  #tb-stage.align-right .tb-ghost-exit-line {
+    justify-content: flex-end;
+    transform-origin: right top;
+  }
+  .anim-tb-promote-line1 {
+    transform-origin: left top;
+    animation: tbLine2PromoteTo1 var(--tb-lyric-switch-dur, 0.48s) var(--tb-lyric-spring, cubic-bezier(0.22, 1.32, 0.36, 1));
+  }
+  #tb-stage.align-right .anim-tb-promote-line1 {
+    transform-origin: right top;
+  }
+  .anim-tb-enter-line2 {
+    transform-origin: left top;
+    animation: tbLine3EnterFromBottom var(--tb-lyric-switch-dur, 0.48s) var(--tb-lyric-spring, cubic-bezier(0.22, 1.32, 0.36, 1));
+  }
+  #tb-stage.align-right .anim-tb-enter-line2 {
+    transform-origin: right top;
+  }
+</style>
+
+<script>
+  (function setupTaskbarV14Refined() {
+    const lyricsBoxEl = document.getElementById("tb-lyrics-box");
+    let prevMainLyricHtml = "";
+    let lastActiveIdxForAnim = -1;
+
+    window.resetTaskbarLyricRelay = function() {
+      prevMainLyricHtml = "";
+      lastActiveIdxForAnim = -1;
+      lyricsBoxEl?.querySelectorAll(".tb-ghost-exit-line")?.forEach(n => n.remove());
+    };
+
+    [row1El, vp2El].forEach(el => {
+      el?.addEventListener("animationend", () => {
+        el.classList.remove("anim-tb-promote-line1", "anim-tb-enter-line2", "anim-tb-ud", "anim-tb-lr", "anim-tb-fade");
+      });
+    });
+
+    function syncTaskbarExtraSettings(deferSquash = false) {
+      const root = document.documentElement;
+      const s = tbSettings;
+      if (!s) return;
+
+      // 第一行行内翻译样式
+      root.style.setProperty("--tb-inline-trans-size", `${s.tbInlineTransFontSize ?? 14}px`);
+      root.style.setProperty("--tb-inline-trans-weight", `${s.tbInlineTransFontWeight ?? 500}`);
+      root.style.setProperty("--tb-inline-trans-ls", `${s.tbInlineTransLetterSpacing ?? 0}px`);
+
+      // 第二行行内翻译样式
+      root.style.setProperty("--tb-sec-inline-trans-size", `${s.tbSecInlineTransFontSize ?? 11}px`);
+      root.style.setProperty("--tb-sec-inline-trans-weight", `${s.tbSecInlineTransFontWeight ?? 500}`);
+      root.style.setProperty("--tb-sec-inline-trans-ls", `${s.tbSecInlineTransLetterSpacing ?? 0}px`);
+
+      // 切换速度与弹簧
+      const spd = Math.max(0.25, (s.tbLyricSwitchSpeed ?? 80) / 100);
+      const dur = (0.42 / spd).toFixed(2);
+      const bounce = 1 + ((s.tbLyricSpringBounce ?? 40) / 100) * 0.45;
+      const mainSz = Number(s.tbFontSize || 16);
+      const secSz = Number(s.tbSecFontSize || 12);
+      root.style.setProperty("--tb-lyric-switch-dur", `${dur}s`);
+      root.style.setProperty("--tb-lyric-spring", `cubic-bezier(0.22, ${bounce.toFixed(2)}, 0.36, 1)`);
+      root.style.setProperty("--tb-sec-to-main-ratio", (secSz / Math.max(1, mainSz)).toFixed(3));
+
+      // 歌词区域显隐
+      document.body.classList.toggle("tb-hide-lyrics-area", s.tbShowLyrics === false);
+
+      // 五大组件排序
+      const order = Array.isArray(s.tbModulesOrder) ? s.tbModulesOrder : ["cover", "meta", "controls", "visualizer", "lyrics"];
+      const map = {
+        cover: document.getElementById("tb-cover-wrap"),
+        meta: document.getElementById("tb-meta-wrap"),
+        controls: document.getElementById("tb-controls-wrap"),
+        visualizer: document.getElementById("tb-spec-wrap"),
+        lyrics: document.getElementById("tb-lyrics-box")
+      };
+      order.forEach((key, idx) => {
+        if (map[key]) map[key].style.order = String(idx + 1);
+      });
+      if (!deferSquash) updateSquashHideLayout();
+    }
+
+    const origApply = applyTaskbarSettings;
+    applyTaskbarSettings = function(rebuildDom = false, changedKey = "") {
+      const s = tbSettings; // 关键：补充声明 s
+      if (s._customDefaultCoverB64 && DEFAULT_COVER_SVG !== s._customDefaultCoverB64) {
+        const wasDefault = (!state.rawCover || state.rawCover === DEFAULT_COVER_SVG || state.rawCover.startsWith("data:image/svg"));
+        DEFAULT_COVER_SVG = s._customDefaultCoverB64;
+        if (wasDefault) {
+          state.rawCover = DEFAULT_COVER_SVG;
+          applyCoverWithQuality(DEFAULT_COVER_SVG);
+        }
+      }
+      const needRebuild = rebuildDom || [
+        "tbSecInlineTrans", "tbTwoLineLyricAnim", "tbSwitchDir", "tbFancySwitch",
+        "tbSecInlineTransFontSize", "tbSecInlineTransFontWeight", "tbSecInlineTransLetterSpacing"
+      ].includes(changedKey);
+      syncTaskbarExtraSettings(true);
+      origApply(needRebuild, changedKey);
+    };
+
+    const origBuild = buildCurrentLyricDOM;
+    buildCurrentLyricDOM = function(animate = true) {
+      const idx = Math.max(0, state.activeLineIdx);
+      const cur = state.lines && state.lines[idx];
+      const isDoubleMode = (tbSettings.tbLineMode !== "single");
+      const showTrans = (tbSettings.tbInlineTrans !== true && tbSettings.tbSecondLineContent !== "next");
+      const next = state.lines && state.lines[idx + 1];
+      const nextText = next ? next.words.map(x => x.text).join("") : "";
+      const secText = showTrans ? (cur?.trans || nextText) : (nextText || cur?.trans);
+
+      const secondLineIsNextLyric = isDoubleMode && Boolean(tbSettings.tbInlineTrans || tbSettings.tbSecondLineContent === "next" || !(cur && cur.trans));
+      const useThreeLineRelay = Boolean(
+        animate &&
+        tbSettings.tbTwoLineLyricAnim !== false &&
+        secondLineIsNextLyric &&
+        state.lines.length > 0 &&
+        state.activeLineIdx !== lastActiveIdxForAnim
+      );
+
+      const oldHtml = prevMainLyricHtml;
+      line1El.classList.remove("anim-tb-promote-line1");
+      line2El.classList.remove("anim-tb-enter-line2");
+
+      origBuild(useThreeLineRelay ? false : animate);
+
+      if (cur && cur.words) {
+        const plainWords = cur.words.map(w => w.text).join("");
+        const inlineTr = (tbSettings.tbInlineTrans && cur.trans)
+          ? `<span class="tb-inline-trans"> ${cur.trans}</span>`
+          : "";
+        prevMainLyricHtml = plainWords + inlineTr;
+      }
+      lastActiveIdxForAnim = state.activeLineIdx;
+
+      if (useThreeLineRelay) {
+        row1El.classList.remove("anim-tb-ud", "anim-tb-lr", "anim-tb-fade", "anim-tb-promote-line1");
+        vp2El.classList.remove("anim-tb-ud", "anim-tb-lr", "anim-tb-fade", "anim-tb-enter-line2");
+
+        lyricsBoxEl?.querySelectorAll(".tb-ghost-exit-line").forEach(n => n.remove());
+        if (oldHtml && lyricsBoxEl) {
+          const ghost = document.createElement("div");
+          ghost.className = "tb-ghost-exit-line";
+          ghost.innerHTML = oldHtml;
+          lyricsBoxEl.appendChild(ghost);
+          setTimeout(() => ghost.remove(), 650);
+        }
+
+        void row1El.offsetWidth;
+        row1El.classList.add("anim-tb-promote-line1");
+
+        void vp2El.offsetWidth;
+        vp2El.classList.add("anim-tb-enter-line2");
+      } else {
+        row1El.classList.remove("anim-tb-promote-line1");
+        vp2El.classList.remove("anim-tb-enter-line2");
+      }
+    };
+
+    syncTaskbarExtraSettings();
+  })();
+</script>
+
+</body>
+</html>

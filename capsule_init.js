@@ -1,0 +1,1 @@
+window.__AURA_BOOTSTRAP_CONFIG__ = {"themeAccent": "#7266c9", "themeAccentRgb": "114, 102, 201", "capsuleWidth": 320, "capsuleCoverSize": 52, "capsuleLocked": false, "capsuleDisplayMode": "hover_switch", "capsuleShowControlsWhenLocked": true, "settingsAccentMode": "system", "settingsCustomAccent": "#52b7e8"};
