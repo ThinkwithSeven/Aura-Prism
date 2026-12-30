@@ -1,0 +1,27 @@
+# Build artifacts (large installers belong in GitHub Releases)
+dist/
+dist_trash/
+build/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Local user configs, presets & logs
+player_config.json
+thefen_presets/
+*.log
+*.ap
+
+# Dev scratch & misc assets
+scratch/
+others/
+check_smtc_now.ps1
+inspect_status_btn.py
+test_inspect_cm_env.py
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -162,6 +162,73 @@ def get_resource_path(rel_path: str) -> str:
 
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), rel_path)
 
+def _has_webview2_runtime() -> bool:
+    """检测系统是否已安装 Microsoft Edge WebView2 Runtime (>= 86.0.622.0)"""
+    guids = (
+        "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+        "{2CD8A007-E189-409D-A2C8-9AF4EF3C72AA}",
+        "{0D50BFEC-CD6A-4F9A-964C-C7416E3ACB10}",
+        "{65C35B14-6C1D-4122-AC46-7148CC9D6497}",
+    )
+    for g in guids:
+        for root_hive, sub_paths in (
+            (winreg.HKEY_CURRENT_USER, (rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{g}",)),
+            (winreg.HKEY_LOCAL_MACHINE, (rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{g}", rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{g}")),
+        ):
+            for sp in sub_paths:
+                try:
+                    with winreg.OpenKey(root_hive, sp, 0, winreg.KEY_READ) as k:
+                        pv, _ = winreg.QueryValueEx(k, "pv")
+                        if parse_ver_tuple(str(pv)) >= (86, 0, 622, 0):
+                            return True
+                except Exception:
+                    pass
+    return False
+
+def _ensure_webview2_runtime(progress_cb=None):
+    """在缺少 WebView2 Runtime 的 Windows 10 环境自动静默安装官方 Evergreen 引导程序"""
+    if _has_webview2_runtime():
+        return True
+    bootstrapper = os.path.join(tempfile.gettempdir(), "AuraPrism_MicrosoftEdgeWebview2Setup.exe")
+    try:
+        if progress_cb:
+            progress_cb(90, "正在下载 Microsoft Edge WebView2 运行时组件...")
+        import urllib.request
+        req = urllib.request.Request(
+            "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+            headers={"User-Agent": "AuraPrismSetup/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=25) as resp, open(bootstrapper, "wb") as out_f:
+            out_f.write(resp.read())
+        if progress_cb:
+            progress_cb(95, "正在安装 Microsoft Edge WebView2 运行时组件...")
+        subprocess.run(
+            [bootstrapper, "/silent", "/install"],
+            capture_output=True,
+            creationflags=0x08000000,
+            timeout=180,
+        )
+    except Exception as ex:
+        log_debug(f"WebView2 auto-install failed: {ex}")
+    finally:
+        try:
+            if os.path.exists(bootstrapper):
+                os.remove(bootstrapper)
+        except Exception:
+            pass
+    ok = _has_webview2_runtime()
+    if not ok:
+        try:
+            user32.MessageBoxW(
+                0,
+                "当前 Windows 10 系统未安装 Microsoft Edge WebView2 运行时，且自动安装未成功（请检查网络）。\n\n程序文件已安装完成，但运行 Aura Prism 界面需要 WebView2 运行时。\n请从微软官网下载安装 Evergreen Bootstrapper：\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
+                "需要 WebView2 运行时组件",
+                0x00000030 | 0x00040000,
+            )
+        except Exception:
+            pass
+    return ok
+
 def parse_ver_tuple(v_str: str) -> tuple:
     try:
         clean = "".join(c if (c.isdigit() or c == ".") else "" for c in str(v_str))
@@ -761,7 +828,16 @@ class InstallerAPI:
                         if os.path.isdir(target_desk):
                             create_shortcut(main_exe, os.path.join(target_desk, "Aura Prism.lnk"))
 
-                self._win.evaluate_js("window.updateProgress(100, '安装完成，正在启动并自动关闭向导...')")
+                try:
+                    _ensure_webview2_runtime(
+                        lambda p, m: self._win.evaluate_js(
+                            f"try{{if(window.updateProgress)window.updateProgress({int(p)},{json.dumps(str(m), ensure_ascii=False)});}}catch(e){{}}"
+                        )
+                    )
+                except Exception:
+                    pass
+
+                self._win.evaluate_js("try{if(window.updateProgress)window.updateProgress(100, '安装完成，正在启动并自动关闭向导...');}catch(e){}")
                 time.sleep(0.4)
 
                 if auto_launch and os.path.exists(main_exe):
@@ -770,8 +846,8 @@ class InstallerAPI:
                 time.sleep(0.2)
                 os._exit(0)
             except Exception as e:
-                err_msg = str(e).replace("'", "\\'")
-                self._win.evaluate_js(f"window.updateProgress(0, '安装失败: {err_msg}')")
+                err_msg = json.dumps(f"安装失败: {str(e)}", ensure_ascii=False)
+                self._win.evaluate_js(f"try{{if(window.updateProgress)window.updateProgress(0, {err_msg});}}catch(e){{}}")
 
         threading.Thread(target=_worker, daemon=True).start()
         return True
@@ -888,34 +964,53 @@ if __name__ == "__main__":
         log_debug(f"Fallback html_path: {html_path}, exists: {os.path.isfile(html_path)}")
 
     log_debug("Creating webview window...")
-    installer_url = html_path + f"?theme={theme_val}&accent={accent_hex.lstrip('#')}"
-    log_debug(f"Target installer_url: {installer_url}")
-    win = webview.create_window(
+    html_content = None
+    try:
+        with open(html_path, "r", encoding="utf-8") as hf:
+            html_content = hf.read()
+        html_content = html_content.replace('<html lang="zh-CN" data-theme="dark">', f'<html lang="zh-CN" data-theme="{theme_val}">')
+        runtime_override = f"""<style id="runtime-accent-override">
+:root, [data-theme='light'] {{ --primary: {accent_hex} !important; }}
+.btn.primary {{ background: {accent_hex} !important; border-color: {accent_hex} !important; }}
+.prog-fill {{ background: {accent_hex} !important; }}
+.winui-checkbox input:checked + .winui-checkbox-box,
+.winui-checkbox.is-checked .winui-checkbox-box {{ background: {accent_hex} !important; border-color: {accent_hex} !important; }}
+input[type="text"]:focus,
+[data-theme="light"] input[type="text"]:focus {{ border-color: {accent_hex} !important; border-bottom-color: {accent_hex} !important; }}
+</style></head>"""
+        html_content = html_content.replace("</head>", runtime_override, 1)
+    except Exception as he:
+        log_debug(f"Failed to load inline installer html: {he}")
+        html_content = None
+
+    win_kwargs = dict(
         title="安装 Aura Prism 1.0",
-        url=installer_url,
         js_api=api,
         width=580,
         height=405,
         resizable=False,
         frameless=True,
         easy_drag=False,
-        background_color="#f4f4f7" if is_light else "#141419"
+        background_color="#f4f4f7" if is_light else "#141419",
     )
+    if html_content:
+        win_kwargs["html"] = html_content
+    else:
+        win_kwargs["url"] = html_path + f"?theme={theme_val}&accent={accent_hex.lstrip('#')}"
+
+    win = webview.create_window(**win_kwargs)
     api.bind_window(win)
 
     def on_loaded():
         log_debug("win.events.loaded fired!")
 
         try:
-            theme_val = "light" if is_light else "dark"
-            inject_js = f'''
-
-                document.documentElement.setAttribute("data-theme", "{theme_val}");
-                document.documentElement.style.setProperty("--primary", "{accent_hex}");
-
-            '''
+            theme_val_local = "light" if is_light else "dark"
+            inject_js = (
+                f'try {{ if (window.__applyInstallerTheme) window.__applyInstallerTheme("{theme_val_local}", "{accent_hex}"); }} catch (e) {{}}'
+            )
             win.evaluate_js(inject_js)
-            hwnd = user32.FindWindowW(None, "安装 Aura Prism 1.0")
+            hwnd = api._get_hwnd() or user32.FindWindowW(None, "安装 Aura Prism 1.0")
 
             if hwnd and dwmapi:
                 dwmapi.DwmSetWindowAttribute(

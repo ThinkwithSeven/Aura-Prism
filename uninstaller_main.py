@@ -474,80 +474,66 @@ class UninstallerAPI:
         return True
 
 UNINSTALL_HTML = """<!DOCTYPE html>
-
 <html lang="zh-CN">
-
 <head>
-
 <meta charset="UTF-8"/>
-
+<meta http-equiv="X-UA-Compatible" content="IE=edge"/>
 <title>卸载 Aura Prism 1.0</title>
-
 <style>
 
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-font-smoothing: antialiased; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -ms-user-select: none; -webkit-font-smoothing: antialiased; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
 
   :root {
-
     --bg-base: #141419;
-
     --text-primary: #ffffff;
-
     --text-sub: rgba(255, 255, 255, 0.68);
-
     --card-bg: rgba(255, 255, 255, 0.045);
-
     --card-border: rgba(255, 255, 255, 0.08);
-
     --btn-bg: rgba(255, 255, 255, 0.08);
-
     --btn-border: rgba(255, 255, 255, 0.14);
-
     --btn-hover: rgba(255, 255, 255, 0.15);
-
     --chk-bg: rgba(255, 255, 255, 0.05);
-
     --chk-border: rgba(255, 255, 255, 0.45);
-
     --chk-bg-hover: rgba(255, 255, 255, 0.10);
-
     --chk-border-hover: rgba(255, 255, 255, 0.70);
-
   }
 
   [data-theme="light"] {
-
     --bg-base: #f4f4f7;
-
     --text-primary: #141418;
-
     --text-sub: rgba(20, 20, 24, 0.68);
-
     --card-bg: #ffffff;
-
     --card-border: rgba(0, 0, 0, 0.09);
-
     --btn-bg: rgba(0, 0, 0, 0.05);
-
     --btn-border: rgba(0, 0, 0, 0.12);
-
     --btn-hover: rgba(0, 0, 0, 0.09);
-
     --chk-bg: #ffffff;
-
     --chk-border: rgba(0, 0, 0, 0.40);
-
     --chk-bg-hover: rgba(0, 0, 0, 0.04);
-
     --chk-border-hover: rgba(0, 0, 0, 0.65);
-
   }
 
   body {
-    width: 100vw; height: 100vh; overflow: hidden;
-    background: var(--bg-base); color: var(--text-primary);
+    width: 100%; height: 100%; overflow: hidden;
+    background: #141419;
+    background: var(--bg-base);
+    color: #ffffff;
+    color: var(--text-primary);
     font-family: "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     display: flex; flex-direction: column; justify-content: space-between; padding: 0;
+  }
+
+  [data-theme="light"] body {
+    background: #f4f4f7;
+    background: var(--bg-base);
+    color: #141418;
+    color: var(--text-primary);
   }
 
   /* ================= 现代 Fluent 无边框自定义标题栏 ================= */
@@ -560,6 +546,7 @@ UNINSTALL_HTML = """<!DOCTYPE html>
     box-sizing: border-box;
     cursor: default;
     user-select: none;
+    -ms-user-select: none;
     flex-shrink: 0;
   }
 
@@ -607,7 +594,6 @@ UNINSTALL_HTML = """<!DOCTYPE html>
   .window-titlebar-drag {
     display: flex;
     align-items: center;
-    gap: 8px;
     flex: 1;
     height: 100%;
   }
@@ -615,14 +601,18 @@ UNINSTALL_HTML = """<!DOCTYPE html>
   .window-titlebar-title {
     font-size: 12.5px;
     font-weight: 600;
+    color: rgba(255, 255, 255, 0.68);
     color: var(--text-sub);
     letter-spacing: 0.2px;
+  }
+  [data-theme="light"] .window-titlebar-title {
+    color: rgba(20, 20, 24, 0.68);
+    color: var(--text-sub);
   }
 
   .window-titlebar-controls {
     display: flex;
     align-items: center;
-    gap: 3px;
     height: 34px;
     -webkit-app-region: no-drag;
   }
@@ -632,12 +622,12 @@ UNINSTALL_HTML = """<!DOCTYPE html>
     width: 34px;
     height: 34px;
     min-width: 34px;
-    aspect-ratio: 1 / 1;
     border-radius: 6px;
     border: none;
     margin: 0;
     padding: 0;
     background: transparent;
+    color: rgba(255, 255, 255, 0.68);
     color: var(--text-sub);
     display: inline-flex;
     align-items: center;
@@ -647,7 +637,17 @@ UNINSTALL_HTML = """<!DOCTYPE html>
     box-sizing: border-box;
     -webkit-app-region: no-drag;
     user-select: none;
+    -ms-user-select: none;
     transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .window-titlebar-btn + .window-titlebar-btn {
+    margin-left: 3px;
+  }
+
+  [data-theme="light"] .window-titlebar-btn {
+    color: rgba(20, 20, 24, 0.68);
+    color: var(--text-sub);
   }
 
   /* 仅增大透明判定范围至窗口边缘与按钮之间，完全保持原生圆角 UI 视觉效果不变 */
@@ -674,7 +674,16 @@ UNINSTALL_HTML = """<!DOCTYPE html>
   }
 
   .window-titlebar-btn:hover {
+    background: rgba(255, 255, 255, 0.15);
     background: var(--btn-hover);
+    color: #ffffff;
+    color: var(--text-primary);
+  }
+
+  [data-theme="light"] .window-titlebar-btn:hover {
+    background: rgba(0, 0, 0, 0.09);
+    background: var(--btn-hover);
+    color: #141418;
     color: var(--text-primary);
   }
 
@@ -693,7 +702,7 @@ UNINSTALL_HTML = """<!DOCTYPE html>
   }
 
   .uninstaller-content {
-    flex: 1;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
@@ -706,177 +715,177 @@ UNINSTALL_HTML = """<!DOCTYPE html>
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
     margin-bottom: 20px !important;
   }
 
-  .title { font-size: 19px; font-weight: 700; color: var(--text-primary); line-height: 1.3; margin-bottom: 0 !important; }
+  .title { font-size: 19px; font-weight: 700; color: #ffffff; color: var(--text-primary); line-height: 1.3; margin-bottom: 0 !important; }
+  [data-theme="light"] .title { color: #141418; color: var(--text-primary); }
 
-  .sub { font-size: 13px; color: var(--text-sub); margin-top: 0; line-height: 1.45; }
+  .sub { font-size: 13px; color: rgba(255, 255, 255, 0.68); color: var(--text-sub); margin-top: 6px; line-height: 1.45; }
+  [data-theme="light"] .sub { color: rgba(20, 20, 24, 0.68); color: var(--text-sub); }
 
   .uninstaller-header + .card {
     margin-top: 2px !important;
   }
 
   .card {
-
-    background: var(--card-bg); border: 1px solid var(--card-border);
-
-    border-radius: 10px; padding: 16px;
-
+    background: rgba(255, 255, 255, 0.045);
+    background: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-color: var(--card-border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  [data-theme="light"] .card {
+    background: #ffffff;
+    background: var(--card-bg);
+    border: 1px solid rgba(0, 0, 0, 0.09);
+    border-color: var(--card-border);
   }
 
   /* ================= WinUI 3 现代 Fluent CheckBox ================= */
-
   .winui-checkbox {
-
     display: inline-flex;
-
     align-items: center;
-
-    gap: 10px;
-
     font-size: 13px;
-
+    color: #ffffff;
     color: var(--text-primary);
-
     cursor: pointer;
-
     user-select: none;
-
     -webkit-user-select: none;
-
+    -ms-user-select: none;
     position: relative;
-
     line-height: 1.4;
-
+  }
+  [data-theme="light"] .winui-checkbox {
+    color: #141418;
+    color: var(--text-primary);
   }
 
   .winui-checkbox input[type="checkbox"] {
-
     position: absolute;
-
+    left: -9999px;
     opacity: 0;
-
-    width: 0;
-
-    height: 0;
-
+    width: 1px;
+    height: 1px;
     margin: 0;
-
-    pointer-events: none;
-
   }
 
   .winui-checkbox-box {
-
     width: 18px;
-
     height: 18px;
-
+    margin-right: 10px;
     flex-shrink: 0;
-
     border-radius: 4px;
-
-    border: 1px solid var(--chk-border, rgba(255, 255, 255, 0.45));
-
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-color: var(--chk-border, rgba(255, 255, 255, 0.45));
+    background: rgba(255, 255, 255, 0.05);
     background: var(--chk-bg, rgba(255, 255, 255, 0.05));
-
     display: inline-flex;
-
     align-items: center;
-
     justify-content: center;
-
     transition: all 0.14s cubic-bezier(0, 0, 0, 1);
-
     box-sizing: border-box;
-
+  }
+  [data-theme="light"] .winui-checkbox-box {
+    border: 1px solid rgba(0, 0, 0, 0.40);
+    border-color: var(--chk-border, rgba(0, 0, 0, 0.40));
+    background: #ffffff;
+    background: var(--chk-bg, #ffffff);
   }
 
   .winui-checkbox:hover .winui-checkbox-box {
-
+    border-color: rgba(255, 255, 255, 0.68);
     border-color: var(--chk-border-hover, rgba(255, 255, 255, 0.68));
-
+    background: rgba(255, 255, 255, 0.10);
     background: var(--chk-bg-hover, rgba(255, 255, 255, 0.10));
-
+  }
+  [data-theme="light"] .winui-checkbox:hover .winui-checkbox-box {
+    border-color: rgba(0, 0, 0, 0.65);
+    border-color: var(--chk-border-hover, rgba(0, 0, 0, 0.65));
+    background: rgba(0, 0, 0, 0.04);
+    background: var(--chk-bg-hover, rgba(0, 0, 0, 0.04));
   }
 
   .winui-checkbox:active .winui-checkbox-box {
-
     transform: scale(0.92);
-
   }
 
-  .winui-checkbox input:checked + .winui-checkbox-box {
-
+  .winui-checkbox input:checked + .winui-checkbox-box,
+  .winui-checkbox.is-checked .winui-checkbox-box {
+    background: #52b7e8 !important;
     background: var(--primary) !important;
-
+    border-color: #52b7e8 !important;
     border-color: var(--primary) !important;
-
   }
 
-  .winui-checkbox:hover input:checked + .winui-checkbox-box {
-
+  .winui-checkbox:hover input:checked + .winui-checkbox-box,
+  .winui-checkbox.is-checked:hover .winui-checkbox-box {
     filter: brightness(1.08);
-
   }
 
   .winui-checkbox-glyph {
-
     width: 11px;
-
     height: 11px;
-
+    display: block;
     stroke: #ffffff;
-
     stroke-width: 2.2;
-
     stroke-linecap: round;
-
     stroke-linejoin: round;
-
     fill: none;
-
     opacity: 0;
-
-    transform: scale(0.6);
-
-    transition: opacity 0.12s ease, transform 0.14s cubic-bezier(0.12, 1.2, 0.36, 1);
-
+    visibility: hidden;
+    transition: opacity 0.12s ease;
   }
 
-  .winui-checkbox input:checked + .winui-checkbox-box .winui-checkbox-glyph {
-
+  .winui-checkbox input:checked + .winui-checkbox-box .winui-checkbox-glyph,
+  .winui-checkbox.is-checked .winui-checkbox-box .winui-checkbox-glyph {
     opacity: 1;
-
-    transform: scale(1);
-
+    visibility: visible;
   }
 
+  .winui-checkbox.is-disabled,
   .winui-checkbox input:disabled ~ * {
-
     opacity: 0.45;
-
     cursor: not-allowed;
-
   }
 
   .footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 16px; }
+  .footer-status { font-size: 12.5px; color: rgba(255, 255, 255, 0.68); color: var(--text-sub); }
+  [data-theme="light"] .footer-status { color: rgba(20, 20, 24, 0.68); color: var(--text-sub); }
+  .footer-btns { display: flex; align-items: center; }
+  .footer-btns .btn + .btn { margin-left: 8px; }
 
   .btn {
-
-    height: 34px; padding: 0 18px; border-radius: 7px; border: 1px solid var(--btn-border);
-
-    background: var(--btn-bg); color: var(--text-primary); font-size: 13px; font-weight: 600; cursor: pointer;
-
+    height: 34px; padding: 0 18px; border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-color: var(--btn-border);
+    background: rgba(255, 255, 255, 0.08);
+    background: var(--btn-bg);
+    color: #ffffff;
+    color: var(--text-primary);
+    font-size: 13px; font-weight: 600; cursor: pointer; outline: none;
   }
 
-  .btn:hover { background: var(--btn-hover); }
+  .btn:hover { background: rgba(255, 255, 255, 0.15); background: var(--btn-hover); }
+  [data-theme="light"] .btn {
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-color: var(--btn-border);
+    background: rgba(0, 0, 0, 0.05);
+    background: var(--btn-bg);
+    color: #141418;
+    color: var(--text-primary);
+  }
+  [data-theme="light"] .btn:hover {
+    background: rgba(0, 0, 0, 0.09);
+    background: var(--btn-hover);
+  }
 
-  .btn.danger { background: #e11d48; border-color: #e11d48; color: #fff; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-  .btn.primary { background: var(--primary, #52b7e8); border-color: var(--primary, #52b7e8); color: #fff; }
+  .btn.danger { background: #e11d48; border-color: #e11d48; color: #ffffff !important; }
+
+  .btn.primary { background: #52b7e8; background: var(--primary, #52b7e8); border-color: #52b7e8; border-color: var(--primary, #52b7e8); color: #ffffff !important; }
 
   input[type="checkbox"] { accent-color: var(--primary, #52b7e8); }
 
@@ -905,15 +914,15 @@ UNINSTALL_HTML = """<!DOCTYPE html>
 
   <div class="card">
 
-    <label class="winui-checkbox">
+    <label class="winui-checkbox" for="chk-clean">
 
       <input id="chk-clean" type="checkbox" />
 
       <span class="winui-checkbox-box">
 
-        <svg class="winui-checkbox-glyph" viewBox="0 0 16 16">
+        <svg class="winui-checkbox-glyph" width="11" height="11" viewBox="0 0 16 16">
 
-          <path d="M3.5 8.2L6.8 11.5L12.5 4.8"/>
+          <path d="M3.5 8.2L6.8 11.5L12.5 4.8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 
         </svg>
 
@@ -927,9 +936,9 @@ UNINSTALL_HTML = """<!DOCTYPE html>
 
   <div class="footer">
 
-    <div id="status-txt" style="font-size:12.5px;color:var(--text-sub);"></div>
+    <div id="status-txt" class="footer-status"></div>
 
-    <div style="display:flex;gap:8px;">
+    <div class="footer-btns">
 
       <button id="btn-cancel" class="btn" type="button">取消</button>
 
@@ -941,127 +950,194 @@ UNINSTALL_HTML = """<!DOCTYPE html>
   </div>
 
   <script>
+    (function() {
+      var activeTooltipTarget = null;
+      var tooltipShowTimer = null;
 
-    window.updateStatus = (msg) => { document.getElementById("status-txt").textContent = msg; };
-
-    window.onUninstallDone = () => {
-
-      document.getElementById("status-txt").textContent = "已完成卸载";
-
-      const btn = document.getElementById("btn-uninstall");
-
-      btn.textContent = "完成";
-
-      btn.className = "btn primary";
-
-      btn.disabled = false;
-
-      btn.onclick = () => window.pywebview.api.finish_and_self_delete();
-
-    };
-
-        document.getElementById("btn-cancel").onclick = () => window.pywebview.api.cancel_close();
-
-    document.getElementById("window-titlebar").addEventListener("mousedown", (e) => {
-      if (e.button === 0 && !e.target.closest(".no-drag, button, input, label, a") && window.pywebview && window.pywebview.api && window.pywebview.api.start_drag) {
-        window.pywebview.api.start_drag();
+      function hasClass(el, cls) {
+        if (!el) return false;
+        var cn = " " + (el.className || "") + " ";
+        return cn.indexOf(" " + cls + " ") !== -1;
       }
-    });
 
-    let activeTooltipTarget = null;
-    let tooltipShowTimer = null;
-
-    function getAppTooltipEl() {
-      let el = document.getElementById("app-tooltip");
-      if (!el) {
-        el = document.createElement("div");
-        el.id = "app-tooltip";
-        document.body.appendChild(el);
+      function addClass(el, cls) {
+        if (!el || hasClass(el, cls)) return;
+        el.className = el.className ? (el.className + " " + cls) : cls;
       }
-      return el;
-    }
 
-    function showCustomTooltip(targetEl, text) {
-      if (!text || !targetEl) return;
-      const el = getAppTooltipEl();
-      el.textContent = text;
-      const r = targetEl.getBoundingClientRect();
-      if (!r || (r.width === 0 && r.height === 0)) return;
-      const tipW = el.offsetWidth || 60;
-      const tipH = el.offsetHeight || 26;
-      let x = r.left + (r.width - tipW) / 2;
-      let y = r.bottom + 6;
-      if (y + tipH > window.innerHeight - 6) {
-        y = r.top - tipH - 6;
-      }
-      x = Math.max(6, Math.min(window.innerWidth - tipW - 6, x));
-      el.style.left = `${Math.round(x)}px`;
-      el.style.top = `${Math.round(y)}px`;
-      el.classList.add("show");
-    }
-
-    function hideCustomTooltip() {
-      clearTimeout(tooltipShowTimer);
-      const el = document.getElementById("app-tooltip");
-      if (el) el.classList.remove("show");
-      activeTooltipTarget = null;
-    }
-
-    document.addEventListener("pointerover", (e) => {
-      const elWithTitle = e.target.closest("[title]");
-      if (elWithTitle) {
-        const t = elWithTitle.getAttribute("title");
-        if (t && t.trim() && !elWithTitle.hasAttribute("data-tooltip")) {
-          elWithTitle.setAttribute("data-tooltip", t.trim());
+      function removeClass(el, cls) {
+        if (!el || !el.className) return;
+        var parts = el.className.split(/[ \t\r\n]+/);
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i] && parts[i] !== cls) out.push(parts[i]);
         }
-        elWithTitle.removeAttribute("title");
+        el.className = out.join(" ");
       }
-      const target = e.target.closest("[data-tooltip]");
-      if (!target) return;
-      const txt = target.getAttribute("data-tooltip");
-      if (!txt || !txt.trim()) return;
-      activeTooltipTarget = target;
-      clearTimeout(tooltipShowTimer);
-      tooltipShowTimer = setTimeout(() => {
-        if (activeTooltipTarget === target) showCustomTooltip(target, txt);
-      }, 100);
-    });
 
-    document.addEventListener("pointerout", (e) => {
-      if (activeTooltipTarget && !activeTooltipTarget.contains(e.relatedTarget)) {
-        hideCustomTooltip();
+      function findAncestor(el, predicate) {
+        var cur = el;
+        while (cur && cur.nodeType === 1) {
+          if (predicate(cur)) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
       }
-    });
 
-    document.addEventListener("pointerdown", hideCustomTooltip);
-
-    document.getElementById("title-btn-min").onclick = () => {
-      if (window.pywebview && window.pywebview.api && window.pywebview.api.minimize_window) {
-        window.pywebview.api.minimize_window();
+      function isNoDragTarget(el) {
+        return !!findAncestor(el, function(node) {
+          if (hasClass(node, "no-drag")) return true;
+          var tag = (node.tagName || "").toUpperCase();
+          return tag === "BUTTON" || tag === "INPUT" || tag === "LABEL" || tag === "A";
+        });
       }
-    };
 
-    document.getElementById("title-btn-close").onclick = () => {
-      if (window.pywebview && window.pywebview.api) {
-        if (window.pywebview.api.close_window) window.pywebview.api.close_window();
-        else if (window.pywebview.api.cancel_close) window.pywebview.api.cancel_close();
+      function syncCheckboxVisual(inputEl) {
+        if (!inputEl) return;
+        var label = findAncestor(inputEl, function(node) {
+          return hasClass(node, "winui-checkbox");
+        });
+        if (!label) return;
+        if (inputEl.checked) addClass(label, "is-checked");
+        else removeClass(label, "is-checked");
+        if (inputEl.disabled) addClass(label, "is-disabled");
+        else removeClass(label, "is-disabled");
       }
-    };
 
-    document.getElementById("btn-uninstall").onclick = (e) => {
+      var chkClean = document.getElementById("chk-clean");
+      if (chkClean) {
+        syncCheckboxVisual(chkClean);
+        chkClean.onchange = function() { syncCheckboxVisual(chkClean); };
+        chkClean.onclick = function() { setTimeout(function() { syncCheckboxVisual(chkClean); }, 0); };
+      }
 
-      e.currentTarget.disabled = true;
+      window.updateStatus = function(msg) {
+        var el = document.getElementById("status-txt");
+        if (el) el.innerText = msg || "";
+      };
 
-      document.getElementById("btn-cancel").disabled = true;
+      window.onUninstallDone = function() {
+        var st = document.getElementById("status-txt");
+        if (st) st.innerText = "已完成卸载";
+        var btn = document.getElementById("btn-uninstall");
+        btn.innerText = "完成";
+        btn.className = "btn primary";
+        btn.disabled = false;
+        btn.onclick = function() {
+          if (window.pywebview && window.pywebview.api && window.pywebview.api.finish_and_self_delete) {
+            window.pywebview.api.finish_and_self_delete();
+          }
+        };
+      };
 
-      document.getElementById("btn-cancel").style.display = "none";
+      document.getElementById("btn-cancel").onclick = function() {
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.cancel_close) {
+          window.pywebview.api.cancel_close();
+        }
+      };
 
-      document.getElementById("chk-clean").disabled = true;
+      document.getElementById("window-titlebar").onmousedown = function(e) {
+        e = e || window.event;
+        var btn = (typeof e.button === "number") ? e.button : 0;
+        var tgt = e.target || e.srcElement;
+        if (btn === 0 && !isNoDragTarget(tgt) && window.pywebview && window.pywebview.api && window.pywebview.api.start_drag) {
+          window.pywebview.api.start_drag();
+        }
+      };
 
-      window.pywebview.api.start_uninstall(document.getElementById("chk-clean").checked);
+      function getAppTooltipEl() {
+        var el = document.getElementById("app-tooltip");
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "app-tooltip";
+          document.body.appendChild(el);
+        }
+        return el;
+      }
 
-    };
+      function showCustomTooltip(targetEl, text) {
+        if (!text || !targetEl) return;
+        var el = getAppTooltipEl();
+        el.innerText = text;
+        var r = targetEl.getBoundingClientRect();
+        if (!r || (r.width === 0 && r.height === 0)) return;
+        var tipW = el.offsetWidth || 60;
+        var tipH = el.offsetHeight || 26;
+        var x = r.left + (r.width - tipW) / 2;
+        var y = r.bottom + 6;
+        if (y + tipH > window.innerHeight - 6) {
+          y = r.top - tipH - 6;
+        }
+        x = Math.max(6, Math.min(window.innerWidth - tipW - 6, x));
+        el.style.left = Math.round(x) + "px";
+        el.style.top = Math.round(y) + "px";
+        addClass(el, "show");
+      }
 
+      function hideCustomTooltip() {
+        clearTimeout(tooltipShowTimer);
+        var el = document.getElementById("app-tooltip");
+        if (el) removeClass(el, "show");
+        activeTooltipTarget = null;
+      }
+
+      document.onmouseover = function(e) {
+        e = e || window.event;
+        var tgt = e.target || e.srcElement;
+        var elWithTitle = findAncestor(tgt, function(n) { return n.hasAttribute && n.hasAttribute("title"); });
+        if (elWithTitle) {
+          var t = elWithTitle.getAttribute("title");
+          if (t && t.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") && !elWithTitle.hasAttribute("data-tooltip")) {
+            elWithTitle.setAttribute("data-tooltip", t.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ""));
+          }
+          elWithTitle.removeAttribute("title");
+        }
+        var target = findAncestor(tgt, function(n) { return n.hasAttribute && n.hasAttribute("data-tooltip"); });
+        if (!target) return;
+        var txt = target.getAttribute("data-tooltip");
+        if (!txt || !txt.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "")) return;
+        activeTooltipTarget = target;
+        clearTimeout(tooltipShowTimer);
+        tooltipShowTimer = setTimeout(function() {
+          if (activeTooltipTarget === target) showCustomTooltip(target, txt);
+        }, 100);
+      };
+
+      document.onmouseout = function(e) {
+        e = e || window.event;
+        var rel = e.relatedTarget || e.toElement;
+        if (activeTooltipTarget && (!rel || !activeTooltipTarget.contains(rel))) {
+          hideCustomTooltip();
+        }
+      };
+
+      document.onmousedown = hideCustomTooltip;
+
+      document.getElementById("title-btn-min").onclick = function() {
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.minimize_window) {
+          window.pywebview.api.minimize_window();
+        }
+      };
+
+      document.getElementById("title-btn-close").onclick = function() {
+        if (window.pywebview && window.pywebview.api) {
+          if (window.pywebview.api.close_window) window.pywebview.api.close_window();
+          else if (window.pywebview.api.cancel_close) window.pywebview.api.cancel_close();
+        }
+      };
+
+      document.getElementById("btn-uninstall").onclick = function() {
+        if (!window.pywebview || !window.pywebview.api || !window.pywebview.api.start_uninstall) return;
+        var btnUninstall = document.getElementById("btn-uninstall");
+        btnUninstall.disabled = true;
+        document.getElementById("btn-cancel").disabled = true;
+        document.getElementById("btn-cancel").style.display = "none";
+        var chk = document.getElementById("chk-clean");
+        chk.disabled = true;
+        syncCheckboxVisual(chk);
+        window.pywebview.api.start_uninstall(chk.checked);
+      };
+    })();
   </script>
 
   <div id="app-tooltip"></div>
@@ -1077,7 +1153,12 @@ if __name__ == "__main__":
 
     light_mode, accent_hex = get_installer_theme_and_accent()
 
-    accent_override = f"<style>:root, [data-theme='light'] {{ --primary: {accent_hex} !important; }}</style></head>"
+    accent_override = f"""<style>
+:root, [data-theme='light'] {{ --primary: {accent_hex} !important; }}
+.btn.primary {{ background: {accent_hex} !important; border-color: {accent_hex} !important; }}
+.winui-checkbox input:checked + .winui-checkbox-box,
+.winui-checkbox.is-checked .winui-checkbox-box {{ background: {accent_hex} !important; border-color: {accent_hex} !important; }}
+</style></head>"""
 
     html_content = UNINSTALL_HTML.replace('</head>', accent_override)
 

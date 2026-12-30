@@ -2,10 +2,17 @@
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="UTF-8"/>
+<meta http-equiv="X-UA-Compatible" content="IE=edge"/>
 <title>安装 Aura Prism 1.0</title>
 <style>
 
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-font-smoothing: antialiased; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -ms-user-select: none; -webkit-font-smoothing: antialiased; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
 
   :root {
     --bg-base: #141419;
@@ -23,7 +30,7 @@
     --chk-border: rgba(255, 255, 255, 0.45);
     --chk-bg-hover: rgba(255, 255, 255, 0.10);
     --chk-border-hover: rgba(255, 255, 255, 0.70);
-    --primary: #52b7e8;
+    --primary: #7266c9;
     --track-bg: rgba(255, 255, 255, 0.12);
   }
 
@@ -43,15 +50,25 @@
     --chk-border: rgba(0, 0, 0, 0.40);
     --chk-bg-hover: rgba(0, 0, 0, 0.04);
     --chk-border-hover: rgba(0, 0, 0, 0.65);
-    --primary: #0284c7;
+    --primary: #7266c9;
     --track-bg: rgba(0, 0, 0, 0.08);
   }
 
   body {
-    width: 100vw; height: 100vh; overflow: hidden;
-    background: var(--bg-base); color: var(--text-primary);
+    width: 100%; height: 100%; overflow: hidden;
+    background: #141419;
+    background: var(--bg-base);
+    color: #ffffff;
+    color: var(--text-primary);
     font-family: "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     display: flex; flex-direction: column; justify-content: space-between; padding: 0;
+  }
+
+  [data-theme="light"] body {
+    background: #f4f4f7;
+    background: var(--bg-base);
+    color: #141418;
+    color: var(--text-primary);
   }
 
   /* ================= 现代 Fluent 无边框自定义标题栏 ================= */
@@ -64,6 +81,7 @@
     box-sizing: border-box;
     cursor: default;
     user-select: none;
+    -ms-user-select: none;
     flex-shrink: 0;
   }
 
@@ -75,7 +93,6 @@
   .window-titlebar-drag {
     display: flex;
     align-items: center;
-    gap: 8px;
     flex: 1;
     height: 100%;
   }
@@ -83,14 +100,19 @@
   .window-titlebar-title {
     font-size: 12.5px;
     font-weight: 600;
+    color: rgba(255, 255, 255, 0.62);
     color: var(--text-sub);
     letter-spacing: 0.2px;
+  }
+
+  [data-theme="light"] .window-titlebar-title {
+    color: rgba(20, 20, 24, 0.65);
+    color: var(--text-sub);
   }
 
   .window-titlebar-controls {
     display: flex;
     align-items: center;
-    gap: 3px;
     height: 34px;
     -webkit-app-region: no-drag;
   }
@@ -100,12 +122,12 @@
     width: 34px;
     height: 34px;
     min-width: 34px;
-    aspect-ratio: 1 / 1;
     border-radius: 6px;
     border: none;
     margin: 0;
     padding: 0;
     background: transparent;
+    color: rgba(255, 255, 255, 0.62);
     color: var(--text-sub);
     display: inline-flex;
     align-items: center;
@@ -115,7 +137,17 @@
     box-sizing: border-box;
     -webkit-app-region: no-drag;
     user-select: none;
+    -ms-user-select: none;
     transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .window-titlebar-btn + .window-titlebar-btn {
+    margin-left: 3px;
+  }
+
+  [data-theme="light"] .window-titlebar-btn {
+    color: rgba(20, 20, 24, 0.65);
+    color: var(--text-sub);
   }
 
   /* 仅增大透明判定范围至窗口边缘与按钮之间，完全保持原生圆角 UI 视觉效果不变 */
@@ -142,7 +174,16 @@
   }
 
   .window-titlebar-btn:hover {
+    background: rgba(255, 255, 255, 0.15);
     background: var(--btn-hover);
+    color: #ffffff;
+    color: var(--text-primary);
+  }
+
+  [data-theme="light"] .window-titlebar-btn:hover {
+    background: rgba(0, 0, 0, 0.09);
+    background: var(--btn-hover);
+    color: #141418;
     color: var(--text-primary);
   }
 
@@ -161,7 +202,7 @@
   }
 
   .installer-content {
-    flex: 1;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
@@ -174,42 +215,78 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
     margin-bottom: 20px !important;
   }
 
   .header > div {
     display: flex;
     flex-direction: column;
-    gap: 6px;
   }
 
-  .title { font-size: 20px; font-weight: 700; color: var(--text-primary); line-height: 1.3; margin-bottom: 0 !important; }
+  .title { font-size: 20px; font-weight: 700; color: #ffffff; color: var(--text-primary); line-height: 1.3; margin-bottom: 0 !important; }
+  [data-theme="light"] .title { color: #141418; color: var(--text-primary); }
 
-  .sub { font-size: 12.5px; color: var(--text-sub); margin-top: 0; line-height: 1.45; }
+  .sub { font-size: 12.5px; color: rgba(255, 255, 255, 0.62); color: var(--text-sub); margin-top: 6px; line-height: 1.45; }
+  [data-theme="light"] .sub { color: rgba(20, 20, 24, 0.65); color: var(--text-sub); }
 
-  .sub:empty { display: none; }
+  .sub:empty { display: none; margin-top: 0; }
 
   .header + .card {
     margin-top: 2px !important;
   }
 
   .card {
-    background: var(--card-bg); border: 1px solid var(--card-border);
-    border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    background: rgba(255, 255, 255, 0.045);
+    background: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-color: var(--card-border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
   }
 
-  .row { display: flex; gap: 8px; align-items: center; }
+  [data-theme="light"] .card {
+    background: #ffffff;
+    background: var(--card-bg);
+    border: 1px solid rgba(0, 0, 0, 0.09);
+    border-color: var(--card-border);
+  }
+
+  .card > .row,
+  .card > .winui-checkbox,
+  .card > .prog-track {
+    margin-top: 12px;
+  }
+
+  .card-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    color: var(--text-primary);
+  }
+
+  [data-theme="light"] .card-label {
+    color: #141418;
+    color: var(--text-primary);
+  }
+
+  .row { display: flex; align-items: center; }
 
   input[type="text"] {
-    flex: 1; height: 34px; border-radius: 7px;
+    flex: 1; height: 34px; min-width: 0; border-radius: 7px;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-bottom: 1.5px solid rgba(255, 255, 255, 0.36);
     background: rgba(255, 255, 255, 0.055);
-    color: var(--text-primary); padding: 0 12px; font-size: 13px; outline: none;
-    user-select: text; -webkit-user-select: text;
+    color: #ffffff;
+    color: var(--text-primary); padding: 0 12px; font-size: 13px; line-height: 32px; outline: none;
+    user-select: text; -webkit-user-select: text; -ms-user-select: text;
     box-sizing: border-box;
     transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  input[type="text"]::-ms-clear {
+    display: none;
   }
 
   input[type="text"]:hover {
@@ -220,38 +297,48 @@
 
   input[type="text"]:focus {
     background: rgba(25, 25, 32, 0.92) !important;
+    border-color: #7266c9 !important;
     border-color: var(--primary) !important;
+    border-bottom: 2px solid #7266c9 !important;
     border-bottom: 2px solid var(--primary) !important;
     box-shadow: 0 0 0 2px rgba(114, 102, 201, 0.25) !important;
   }
 
   [data-theme="light"] input[type="text"] {
     background: rgba(255, 255, 255, 0.88) !important;
-    border: 1px solid rgba(0, 0, 0, 0.12) !important;
+    border: 1px solid rgba(0, 0, 0, 0.16) !important;
     border-bottom: 1.5px solid rgba(0, 0, 0, 0.38) !important;
     color: #141418 !important;
   }
 
   [data-theme="light"] input[type="text"]:hover {
     background: #ffffff !important;
-    border-color: rgba(0, 0, 0, 0.18) !important;
+    border-color: rgba(0, 0, 0, 0.22) !important;
     border-bottom-color: rgba(0, 0, 0, 0.52) !important;
   }
 
   [data-theme="light"] input[type="text"]:focus {
     background: #ffffff !important;
+    border-color: #7266c9 !important;
     border-color: var(--primary) !important;
+    border-bottom: 2px solid #7266c9 !important;
     border-bottom: 2px solid var(--primary) !important;
     box-shadow: 0 0 0 2px rgba(114, 102, 201, 0.20) !important;
   }
 
   #btn-browse {
-    height: 34px; padding: 0 16px; border-radius: 7px; border: 1px solid var(--btn-border, rgba(255, 255, 255, 0.14));
-    background: var(--btn-bg, rgba(255, 255, 255, 0.08)); color: var(--text-primary); font-size: 13px; font-weight: 500;
+    height: 34px; padding: 0 16px; margin-left: 8px; border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-color: var(--btn-border, rgba(255, 255, 255, 0.14));
+    background: rgba(255, 255, 255, 0.08);
+    background: var(--btn-bg, rgba(255, 255, 255, 0.08));
+    color: #ffffff;
+    color: var(--text-primary); font-size: 13px; font-weight: 500;
     cursor: pointer; box-sizing: border-box; transition: all 0.15s ease;
   }
 
   #btn-browse:hover {
+    background: rgba(255, 255, 255, 0.15);
     background: var(--btn-hover, rgba(255, 255, 255, 0.15));
   }
 
@@ -261,7 +348,7 @@
 
   [data-theme="light"] #btn-browse {
     background: rgba(0, 0, 0, 0.05);
-    border-color: rgba(0, 0, 0, 0.12);
+    border-color: rgba(0, 0, 0, 0.14);
     color: #141418;
   }
 
@@ -306,13 +393,59 @@
   }
 
   .btn {
-    height: 34px; padding: 0 16px; border-radius: 7px; border: 1px solid var(--btn-border);
-    background: var(--btn-bg); color: var(--text-primary); font-size: 13px; font-weight: 600; cursor: pointer;
+    height: 34px;
+    padding: 0 20px;
+    min-width: 80px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-color: var(--btn-border);
+    background: rgba(255, 255, 255, 0.08);
+    background: var(--btn-bg);
+    color: #ffffff;
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    outline: none;
   }
 
-  .btn:hover { background: var(--btn-hover); }
+  .btn:hover {
+    background: rgba(255, 255, 255, 0.15);
+    background: var(--btn-hover);
+  }
 
-  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; padding: 0 24px; transition: all 0.16s ease; }
+  [data-theme="light"] .btn {
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-color: var(--btn-border);
+    background: rgba(0, 0, 0, 0.05);
+    background: var(--btn-bg);
+    color: #141418;
+    color: var(--text-primary);
+  }
+
+  [data-theme="light"] .btn:hover {
+    background: rgba(0, 0, 0, 0.09);
+    background: var(--btn-hover);
+  }
+
+  .btn.primary {
+    min-width: 88px;
+    padding: 0 24px;
+    background: #7266c9;
+    background: var(--primary);
+    border-color: #7266c9;
+    border-color: var(--primary);
+    color: #ffffff !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    transition: all 0.16s ease;
+  }
 
   .btn.primary:hover { filter: brightness(1.15); }
 
@@ -328,29 +461,37 @@
   .winui-checkbox {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
     font-size: 13px;
+    color: #ffffff;
     color: var(--text-primary);
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
+    -ms-user-select: none;
     position: relative;
     line-height: 1.4;
   }
+  [data-theme="light"] .winui-checkbox {
+    color: #141418;
+    color: var(--text-primary);
+  }
   .winui-checkbox input[type="checkbox"] {
     position: absolute;
+    left: -9999px;
     opacity: 0;
-    width: 0;
-    height: 0;
+    width: 1px;
+    height: 1px;
     margin: 0;
-    pointer-events: none;
   }
   .winui-checkbox-box {
     width: 18px;
     height: 18px;
+    margin-right: 10px;
     flex-shrink: 0;
     border-radius: 4px;
-    border: 1px solid var(--chk-border, rgba(255, 255, 255, 0.45));
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-color: var(--chk-border, rgba(255, 255, 255, 0.45));
+    background: rgba(255, 255, 255, 0.05);
     background: var(--chk-bg, rgba(255, 255, 255, 0.05));
     display: inline-flex;
     align-items: center;
@@ -358,50 +499,87 @@
     transition: all 0.14s cubic-bezier(0, 0, 0, 1);
     box-sizing: border-box;
   }
+  [data-theme="light"] .winui-checkbox-box {
+    border: 1px solid rgba(0, 0, 0, 0.40);
+    border-color: var(--chk-border, rgba(0, 0, 0, 0.40));
+    background: #ffffff;
+    background: var(--chk-bg, #ffffff);
+  }
   .winui-checkbox:hover .winui-checkbox-box {
+    border-color: rgba(255, 255, 255, 0.68);
     border-color: var(--chk-border-hover, rgba(255, 255, 255, 0.68));
+    background: rgba(255, 255, 255, 0.10);
     background: var(--chk-bg-hover, rgba(255, 255, 255, 0.10));
+  }
+  [data-theme="light"] .winui-checkbox:hover .winui-checkbox-box {
+    border-color: rgba(0, 0, 0, 0.65);
+    border-color: var(--chk-border-hover, rgba(0, 0, 0, 0.65));
+    background: rgba(0, 0, 0, 0.04);
+    background: var(--chk-bg-hover, rgba(0, 0, 0, 0.04));
   }
   .winui-checkbox:active .winui-checkbox-box {
     transform: scale(0.92);
   }
-  .winui-checkbox input:checked + .winui-checkbox-box {
+  .winui-checkbox input:checked + .winui-checkbox-box,
+  .winui-checkbox.is-checked .winui-checkbox-box {
+    background: #7266c9 !important;
     background: var(--primary) !important;
+    border-color: #7266c9 !important;
     border-color: var(--primary) !important;
   }
-  .winui-checkbox:hover input:checked + .winui-checkbox-box {
+  .winui-checkbox:hover input:checked + .winui-checkbox-box,
+  .winui-checkbox.is-checked:hover .winui-checkbox-box {
     filter: brightness(1.08);
   }
   .winui-checkbox-glyph {
     width: 11px;
     height: 11px;
+    display: block;
     stroke: #ffffff;
     stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
     fill: none;
     opacity: 0;
-    transform: scale(0.6);
-    transition: opacity 0.12s ease, transform 0.14s cubic-bezier(0.12, 1.2, 0.36, 1);
+    visibility: hidden;
+    transition: opacity 0.12s ease;
   }
-  .winui-checkbox input:checked + .winui-checkbox-box .winui-checkbox-glyph {
+  .winui-checkbox input:checked + .winui-checkbox-box .winui-checkbox-glyph,
+  .winui-checkbox.is-checked .winui-checkbox-box .winui-checkbox-glyph {
     opacity: 1;
-    transform: scale(1);
+    visibility: visible;
   }
+  .winui-checkbox.is-disabled,
   .winui-checkbox input:disabled ~ * {
     opacity: 0.45;
     cursor: not-allowed;
   }
 
-  .prog-track { width: 100%; height: 6px; border-radius: 99px; background: var(--track-bg); overflow: hidden; }
+  .prog-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.12);
+    background: var(--track-bg);
+    overflow: hidden;
+  }
+  [data-theme="light"] .prog-track {
+    background: rgba(0, 0, 0, 0.08);
+    background: var(--track-bg);
+  }
 
-  .prog-fill { width: 0%; height: 100%; background: var(--primary); transition: width 0.2s ease; }
+  .prog-fill {
+    width: 0%;
+    height: 100%;
+    background: #7266c9;
+    background: var(--primary);
+    transition: width 0.2s ease;
+  }
 
   .footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
     margin-top: auto;
     padding-top: 16px;
     min-height: 38px;
@@ -410,43 +588,33 @@
 
   .status {
     font-size: 12px;
+    color: rgba(255, 255, 255, 0.68);
     color: var(--text-status);
-    flex: 1 1 0%;
+    flex: 1;
     min-width: 0;
     line-height: 1.45;
     word-break: break-all;
     overflow: hidden;
   }
-
-  .btn {
-    height: 34px;
-    padding: 0 20px;
-    min-width: 80px;
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    font-size: 13.5px;
-  }
-
-  .btn.primary {
-    min-width: 88px;
-    padding: 0 24px;
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
+  [data-theme="light"] .status {
+    color: rgba(20, 20, 24, 0.75);
+    color: var(--text-status);
   }
 
   .footer .row {
     flex-shrink: 0 !important;
     display: flex;
     align-items: center;
-    gap: 10px;
+    margin-left: 16px;
+  }
+
+  .footer .row .btn + .btn {
+    margin-left: 10px;
   }
 
 </style>
-<style>:root, [data-theme='light'] { --primary: #7266c9 !important; }</style></head>
+<style id="accent-override-style">:root, [data-theme='light'] { --primary: #7266c9 !important; }</style>
+</head>
 <body>
   <div class="window-titlebar" id="window-titlebar">
     <div class="window-titlebar-drag"></div>
@@ -461,176 +629,362 @@
   </div>
 
   <div class="installer-content">
-  <div class="header">
-    <div>
-      <div class="title">安装 Aura Prism 1.0</div>
+    <div class="header">
+      <div>
+        <div class="title">安装 Aura Prism 1.0</div>
+        <div class="sub"></div>
+      </div>
+    </div>
 
-      <div class="sub"></div>
+    <div class="card">
+      <div class="card-label">安装路径</div>
+
+      <div class="row">
+        <input id="dir-input" type="text" />
+        <button id="btn-browse" class="btn" type="button">浏览...</button>
+      </div>
+      <label class="winui-checkbox is-checked" for="chk-desk">
+        <input id="chk-desk" type="checkbox" checked />
+        <span class="winui-checkbox-box">
+          <svg class="winui-checkbox-glyph" width="11" height="11" viewBox="0 0 16 16">
+            <path d="M3.5 8.2L6.8 11.5L12.5 4.8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </svg>
+        </span>
+        <span>创建桌面快捷方式</span>
+      </label>
+      <label class="winui-checkbox is-checked" for="chk-run">
+        <input id="chk-run" type="checkbox" checked />
+        <span class="winui-checkbox-box">
+          <svg class="winui-checkbox-glyph" width="11" height="11" viewBox="0 0 16 16">
+            <path d="M3.5 8.2L6.8 11.5L12.5 4.8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </svg>
+        </span>
+        <span>安装完成后立即启动 Aura Prism</span>
+      </label>
+
+      <div class="prog-track"><div id="prog-fill" class="prog-fill"></div></div>
+    </div>
+
+    <div class="footer">
+      <div id="status-txt" class="status"></div>
+
+      <div class="row">
+        <button id="btn-cancel" class="btn" type="button">取消</button>
+        <button id="btn-install" class="btn primary" type="button">安装</button>
+      </div>
     </div>
   </div>
 
-  <div class="card">
-    <div style="font-size:13px;font-weight:600;">安装路径</div>
-
-    <div class="row">
-      <input id="dir-input" type="text" />
-      <button id="btn-browse" class="btn" type="button">浏览...</button>
-    </div>
-    <label class="winui-checkbox">
-      <input id="chk-desk" type="checkbox" checked />
-      <span class="winui-checkbox-box">
-        <svg class="winui-checkbox-glyph" viewBox="0 0 16 16">
-          <path d="M3.5 8.2L6.8 11.5L12.5 4.8"/>
-        </svg>
-      </span>
-      <span>创建桌面快捷方式</span>
-    </label>
-    <label class="winui-checkbox">
-      <input id="chk-run" type="checkbox" checked />
-      <span class="winui-checkbox-box">
-        <svg class="winui-checkbox-glyph" viewBox="0 0 16 16">
-          <path d="M3.5 8.2L6.8 11.5L12.5 4.8"/>
-        </svg>
-      </span>
-      <span>安装完成后立即启动 Aura Prism</span>
-    </label>
-
-    <div class="prog-track"><div id="prog-fill" class="prog-fill"></div></div>
-  </div>
-
-  <div class="footer">
-    <div id="status-txt" class="status"></div>
-
-    <div class="row">
-      <button id="btn-cancel" class="btn" type="button">取消</button>
-      <button id="btn-install" class="btn primary" type="button">安装</button>
-    </div>
-  </div>
-  </div>
   <script>
+    (function() {
+      var defaultDirLoaded = false;
+      var currentAccentHex = "#7266c9";
+      var activeTooltipTarget = null;
+      var tooltipShowTimer = null;
 
-    window.updateProgress = (pct, msg) => {
-      document.getElementById("prog-fill").style.width = pct + "%";
-
-      document.getElementById("status-txt").textContent = msg;
-    };
-
-    window.addEventListener("pywebviewready", async () => {
-      document.getElementById("dir-input").value = await window.pywebview.api.get_default_dir();
-    });
-
-    document.getElementById("btn-browse").onclick = async () => {
-      document.getElementById("dir-input").value = await window.pywebview.api.choose_dir();
-    };
-
-    document.getElementById("btn-cancel").onclick = () => window.pywebview.api.close_installer();
-
-    document.getElementById("window-titlebar").addEventListener("mousedown", (e) => {
-      if (e.button === 0 && !e.target.closest(".no-drag, button, input, label, a") && window.pywebview && window.pywebview.api && window.pywebview.api.start_drag) {
-        window.pywebview.api.start_drag();
+      function hasClass(el, cls) {
+        if (!el) return false;
+        var cn = " " + (el.className || "") + " ";
+        return cn.indexOf(" " + cls + " ") !== -1;
       }
-    });
 
-    let activeTooltipTarget = null;
-    let tooltipShowTimer = null;
-
-    function getAppTooltipEl() {
-      let el = document.getElementById("app-tooltip");
-      if (!el) {
-        el = document.createElement("div");
-        el.id = "app-tooltip";
-        document.body.appendChild(el);
+      function addClass(el, cls) {
+        if (!el || hasClass(el, cls)) return;
+        el.className = el.className ? (el.className + " " + cls) : cls;
       }
-      return el;
-    }
 
-    function showCustomTooltip(targetEl, text) {
-      if (!text || !targetEl) return;
-      const el = getAppTooltipEl();
-      el.textContent = text;
-      const r = targetEl.getBoundingClientRect();
-      if (!r || (r.width === 0 && r.height === 0)) return;
-      const tipW = el.offsetWidth || 60;
-      const tipH = el.offsetHeight || 26;
-      let x = r.left + (r.width - tipW) / 2;
-      let y = r.bottom + 6;
-      if (y + tipH > window.innerHeight - 6) {
-        y = r.top - tipH - 6;
-      }
-      x = Math.max(6, Math.min(window.innerWidth - tipW - 6, x));
-      el.style.left = `${Math.round(x)}px`;
-      el.style.top = `${Math.round(y)}px`;
-      el.classList.add("show");
-    }
-
-    function hideCustomTooltip() {
-      clearTimeout(tooltipShowTimer);
-      const el = document.getElementById("app-tooltip");
-      if (el) el.classList.remove("show");
-      activeTooltipTarget = null;
-    }
-
-    document.addEventListener("pointerover", (e) => {
-      const elWithTitle = e.target.closest("[title]");
-      if (elWithTitle) {
-        const t = elWithTitle.getAttribute("title");
-        if (t && t.trim() && !elWithTitle.hasAttribute("data-tooltip")) {
-          elWithTitle.setAttribute("data-tooltip", t.trim());
+      function removeClass(el, cls) {
+        if (!el || !el.className) return;
+        var parts = el.className.split(/\s+/);
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i] && parts[i] !== cls) out.push(parts[i]);
         }
-        elWithTitle.removeAttribute("title");
+        el.className = out.join(" ");
       }
-      const target = e.target.closest("[data-tooltip]");
-      if (!target) return;
-      const txt = target.getAttribute("data-tooltip");
-      if (!txt || !txt.trim()) return;
-      activeTooltipTarget = target;
-      clearTimeout(tooltipShowTimer);
-      tooltipShowTimer = setTimeout(() => {
-        if (activeTooltipTarget === target) showCustomTooltip(target, txt);
-      }, 100);
-    });
 
-    document.addEventListener("pointerout", (e) => {
-      if (activeTooltipTarget && !activeTooltipTarget.contains(e.relatedTarget)) {
-        hideCustomTooltip();
+      function findAncestor(el, predicate) {
+        var cur = el;
+        while (cur && cur.nodeType === 1) {
+          if (predicate(cur)) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
       }
-    });
 
-    document.addEventListener("pointerdown", hideCustomTooltip);
-
-    document.getElementById("title-btn-min").onclick = () => {
-      if (window.pywebview && window.pywebview.api && window.pywebview.api.minimize_window) {
-        window.pywebview.api.minimize_window();
+      function isNoDragTarget(el) {
+        return !!findAncestor(el, function(node) {
+          if (hasClass(node, "no-drag")) return true;
+          var tag = (node.tagName || "").toUpperCase();
+          return tag === "BUTTON" || tag === "INPUT" || tag === "LABEL" || tag === "A";
+        });
       }
-    };
 
-    document.getElementById("title-btn-close").onclick = () => {
-      if (window.pywebview && window.pywebview.api) {
-        if (window.pywebview.api.close_window) window.pywebview.api.close_window();
-        else if (window.pywebview.api.close_installer) window.pywebview.api.close_installer();
+      function syncCheckboxVisual(inputEl) {
+        if (!inputEl) return;
+        var label = findAncestor(inputEl, function(node) {
+          return hasClass(node, "winui-checkbox");
+        });
+        if (!label) return;
+        if (inputEl.checked) {
+          addClass(label, "is-checked");
+        } else {
+          removeClass(label, "is-checked");
+        }
+        if (inputEl.disabled) {
+          addClass(label, "is-disabled");
+        } else {
+          removeClass(label, "is-disabled");
+        }
+        var box = label.querySelector ? label.querySelector(".winui-checkbox-box") : null;
+        if (box) {
+          if (inputEl.checked) {
+            box.style.backgroundColor = currentAccentHex;
+            box.style.borderColor = currentAccentHex;
+          } else {
+            box.style.backgroundColor = "";
+            box.style.borderColor = "";
+          }
+        }
       }
-    };
 
-    document.getElementById("btn-install").onclick = (e) => {
-      e.currentTarget.disabled = true;
+      function syncAllCheckboxes() {
+        var ids = ["chk-desk", "chk-run"];
+        for (var i = 0; i < ids.length; i++) {
+          var cb = document.getElementById(ids[i]);
+          if (cb) syncCheckboxVisual(cb);
+        }
+      }
 
-      document.getElementById("dir-input").disabled = true;
+      window.__applyInstallerTheme = function(themeVal, accentHex) {
+        if (themeVal) {
+          document.documentElement.setAttribute("data-theme", themeVal);
+        }
+        if (accentHex) {
+          currentAccentHex = accentHex;
+          try {
+            if (document.documentElement.style && document.documentElement.style.setProperty) {
+              document.documentElement.style.setProperty("--primary", accentHex);
+            }
+          } catch (e) {}
+          var btnInstall = document.getElementById("btn-install");
+          if (btnInstall) {
+            btnInstall.style.backgroundColor = accentHex;
+            btnInstall.style.borderColor = accentHex;
+          }
+          var progFill = document.getElementById("prog-fill");
+          if (progFill) {
+            progFill.style.backgroundColor = accentHex;
+          }
+        }
+        syncAllCheckboxes();
+      };
 
-      document.getElementById("btn-browse").disabled = true;
+      window.updateProgress = function(pct, msg) {
+        var fill = document.getElementById("prog-fill");
+        var txt = document.getElementById("status-txt");
+        if (fill) fill.style.width = pct + "%";
+        if (txt) txt.innerText = msg || "";
+      };
 
-      document.getElementById("chk-desk").disabled = true;
+      function getApi() {
+        return (window.pywebview && window.pywebview.api) ? window.pywebview.api : null;
+      }
 
-      document.getElementById("chk-run").disabled = true;
+      function loadDefaultDir() {
+        if (defaultDirLoaded) return;
+        var api = getApi();
+        if (!api || typeof api.get_default_dir !== "function") return;
+        defaultDirLoaded = true;
+        try {
+          var res = api.get_default_dir();
+          if (res && typeof res.then === "function") {
+            res.then(function(val) {
+              var inp = document.getElementById("dir-input");
+              if (inp && val && !inp.value) inp.value = val;
+            });
+          } else if (typeof res === "string") {
+            var inp = document.getElementById("dir-input");
+            if (inp && res && !inp.value) inp.value = res;
+          }
+        } catch (e) {
+          defaultDirLoaded = false;
+        }
+      }
 
-      document.getElementById("btn-cancel").disabled = false;
+      // 从 URL 参数兜底解析主题与强调色（兼容直接 URL 打开）
+      try {
+        var q = window.location && window.location.search ? window.location.search : "";
+        var tMatch = /[?&]theme=([^&]+)/.exec(q);
+        var aMatch = /[?&]accent=([^&]+)/.exec(q);
+        var qTheme = tMatch ? decodeURIComponent(tMatch[1]) : "";
+        var qAccent = aMatch ? ("#" + decodeURIComponent(aMatch[1]).replace(/^#/, "")) : "";
+        if (qTheme || qAccent) {
+          window.__applyInstallerTheme(qTheme, qAccent);
+        }
+      } catch (e) {}
 
-      window.pywebview.api.start_install(
-        document.getElementById("dir-input").value,
-        document.getElementById("chk-desk").checked,
-        document.getElementById("chk-run").checked
-      );
-    };
+      syncAllCheckboxes();
 
+      var chkIds = ["chk-desk", "chk-run"];
+      for (var i = 0; i < chkIds.length; i++) {
+        (function(cb) {
+          if (!cb) return;
+          cb.onchange = function() { syncCheckboxVisual(cb); };
+          cb.onclick = function() {
+            setTimeout(function() { syncCheckboxVisual(cb); }, 0);
+          };
+        })(document.getElementById(chkIds[i]));
+      }
+
+      if (window.addEventListener) {
+        window.addEventListener("pywebviewready", loadDefaultDir);
+      }
+      loadDefaultDir();
+      var readyPollCount = 0;
+      var readyPollTimer = setInterval(function() {
+        readyPollCount += 1;
+        loadDefaultDir();
+        if (defaultDirLoaded || readyPollCount >= 60) {
+          clearInterval(readyPollTimer);
+        }
+      }, 120);
+
+      document.getElementById("btn-browse").onclick = function() {
+        var api = getApi();
+        if (!api || typeof api.choose_dir !== "function") return;
+        try {
+          var res = api.choose_dir();
+          if (res && typeof res.then === "function") {
+            res.then(function(val) {
+              if (val) document.getElementById("dir-input").value = val;
+            });
+          } else if (typeof res === "string" && res) {
+            document.getElementById("dir-input").value = res;
+          }
+        } catch (e) {}
+      };
+
+      document.getElementById("btn-cancel").onclick = function() {
+        var api = getApi();
+        if (api && typeof api.close_installer === "function") {
+          api.close_installer();
+        }
+      };
+
+      document.getElementById("window-titlebar").onmousedown = function(e) {
+        e = e || window.event;
+        var btn = (typeof e.button === "number") ? e.button : 0;
+        var tgt = e.target || e.srcElement;
+        if (btn === 0 && !isNoDragTarget(tgt)) {
+          var api = getApi();
+          if (api && typeof api.start_drag === "function") {
+            api.start_drag();
+          }
+        }
+      };
+
+      function getAppTooltipEl() {
+        var el = document.getElementById("app-tooltip");
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "app-tooltip";
+          document.body.appendChild(el);
+        }
+        return el;
+      }
+
+      function showCustomTooltip(targetEl, text) {
+        if (!text || !targetEl) return;
+        var el = getAppTooltipEl();
+        el.innerText = text;
+        var r = targetEl.getBoundingClientRect();
+        if (!r || (r.width === 0 && r.height === 0)) return;
+        var tipW = el.offsetWidth || 60;
+        var tipH = el.offsetHeight || 26;
+        var x = r.left + (r.width - tipW) / 2;
+        var y = r.bottom + 6;
+        if (y + tipH > window.innerHeight - 6) {
+          y = r.top - tipH - 6;
+        }
+        x = Math.max(6, Math.min(window.innerWidth - tipW - 6, x));
+        el.style.left = Math.round(x) + "px";
+        el.style.top = Math.round(y) + "px";
+        addClass(el, "show");
+      }
+
+      function hideCustomTooltip() {
+        clearTimeout(tooltipShowTimer);
+        var el = document.getElementById("app-tooltip");
+        if (el) removeClass(el, "show");
+        activeTooltipTarget = null;
+      }
+
+      document.onmouseover = function(e) {
+        e = e || window.event;
+        var tgt = e.target || e.srcElement;
+        var elWithTitle = findAncestor(tgt, function(n) { return n.hasAttribute && n.hasAttribute("title"); });
+        if (elWithTitle) {
+          var t = elWithTitle.getAttribute("title");
+          if (t && t.replace(/^\s+|\s+$/g, "") && !elWithTitle.hasAttribute("data-tooltip")) {
+            elWithTitle.setAttribute("data-tooltip", t.replace(/^\s+|\s+$/g, ""));
+          }
+          elWithTitle.removeAttribute("title");
+        }
+        var target = findAncestor(tgt, function(n) { return n.hasAttribute && n.hasAttribute("data-tooltip"); });
+        if (!target) return;
+        var txt = target.getAttribute("data-tooltip");
+        if (!txt || !txt.replace(/^\s+|\s+$/g, "")) return;
+        activeTooltipTarget = target;
+        clearTimeout(tooltipShowTimer);
+        tooltipShowTimer = setTimeout(function() {
+          if (activeTooltipTarget === target) showCustomTooltip(target, txt);
+        }, 100);
+      };
+
+      document.onmouseout = function(e) {
+        e = e || window.event;
+        var rel = e.relatedTarget || e.toElement;
+        if (activeTooltipTarget && (!rel || !activeTooltipTarget.contains(rel))) {
+          hideCustomTooltip();
+        }
+      };
+
+      document.onmousedown = hideCustomTooltip;
+
+      document.getElementById("title-btn-min").onclick = function() {
+        var api = getApi();
+        if (api && typeof api.minimize_window === "function") {
+          api.minimize_window();
+        }
+      };
+
+      document.getElementById("title-btn-close").onclick = function() {
+        var api = getApi();
+        if (!api) return;
+        if (typeof api.close_window === "function") api.close_window();
+        else if (typeof api.close_installer === "function") api.close_installer();
+      };
+
+      document.getElementById("btn-install").onclick = function() {
+        var api = getApi();
+        if (!api || typeof api.start_install !== "function") return;
+        var btnInstall = document.getElementById("btn-install");
+        btnInstall.disabled = true;
+        document.getElementById("dir-input").disabled = true;
+        document.getElementById("btn-browse").disabled = true;
+        document.getElementById("chk-desk").disabled = true;
+        document.getElementById("chk-run").disabled = true;
+        document.getElementById("btn-cancel").disabled = false;
+        syncAllCheckboxes();
+
+        api.start_install(
+          document.getElementById("dir-input").value,
+          document.getElementById("chk-desk").checked,
+          document.getElementById("chk-run").checked
+        );
+      };
+    })();
   </script>
   <div id="app-tooltip"></div>
 </body>
